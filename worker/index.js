@@ -2,11 +2,19 @@ import { assets, points } from './generated.js'
 import { stoweObservationPath, stoweObservations } from './stowe-observations.mjs'
 import { latestForecast } from './forecast-store.mjs'
 import { auth, me } from './accounts.mjs'
+import { forwardWeather, trackedPoints, weatherRoutes } from './backend.mjs'
 
-async function api(request, env, url) {
+async function api(request, env, ctx, url, routes) {
+  const get = request.method === 'GET'
+  const forward = (params = [], forecastPoint) => forwardWeather(request, env, ctx, url, params, forecastPoint)
+  if (get && routes.has('ondemand')) {
+    if (url.pathname === '/api/forecast') return forward(['lat', 'lon', 'elevation', 'timezone', 'resortId', 'pointId'])
+    if (url.pathname === '/api/location') return forward(['lat', 'lon'])
+  }
+  if (get && routes.has('regions') && url.pathname === '/api/regions/north-america') return forward()
   const [, , route, point] = url.pathname.split('/')
   if (!points.has(point) || url.pathname !== `/api/${route}/${point}`) return new Response(null, { status: 404 })
-  if (request.method === 'GET' && route === 'forecast') return latestForecast(env, point)
+  if (get && route === 'forecast') return routes.has('catalog') ? forward([], point) : latestForecast(env, point)
   if (request.method !== 'POST') return new Response(null, { status: 405 })
   if (request.headers.get('origin') !== url.origin) return new Response(null, { status: 403 })
   if (route === 'weather-error') {
@@ -19,15 +27,18 @@ async function api(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url)
+    const routes = weatherRoutes(env)
+    if (!routes) return new Response(null, { status: 500, headers: { 'cache-control': 'no-store' } })
+    if (url.pathname === '/internal/tracked-points') return trackedPoints(request, env)
     if (url.pathname === stoweObservationPath) {
       if (request.method !== 'GET') return new Response(null, { status: 405 })
       return stoweObservations()
     }
     if (url.pathname.startsWith('/api/auth/')) return auth(env, url.origin).handler(request)
     if (url.pathname === '/api/me') return me(request, env, url)
-    if (url.pathname.startsWith('/api/')) return api(request, env, url)
+    if (url.pathname.startsWith('/api/')) return api(request, env, ctx, url, routes)
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 })
     const asset = assets.get(url.pathname)
     if (!asset) return new Response('Not found', { status: 404 })

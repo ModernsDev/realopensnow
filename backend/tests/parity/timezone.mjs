@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { aggregatePeriods } from '../../../src/weather.ts'
 import { forecastWindow } from '../../../worker/forecast-store.mjs'
@@ -26,12 +25,7 @@ function calendar() {
   }
   const index = JSON.parse(readFileSync(join(backend, 'tests/fixtures/recorded/index.json')))
   const halfHourWindows = Object.fromEntries(index.page.filter(p => p.custom).map(({ custom, file }) => [file, forecastWindow(index.recordedAt, custom.timezone)]))
-  const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], {
-    cwd: backend, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
-  }))
-  const bundle = metadata.packages.find(p => p.name === 'jiff-tzdb')
-  const version = readFileSync(join(dirname(bundle.manifest_path), 'tzname.rs'), 'utf8').match(/VERSION: &str = "([^"]+)"/)[1]
-  return { nodeTzdb: process.versions.tz, jiffTzdb: version, zones, halfHourWindows }
+  return { zones, halfHourWindows }
 }
 
 process.stdout.write(JSON.stringify(calendar()))

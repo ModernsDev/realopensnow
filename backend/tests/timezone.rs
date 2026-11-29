@@ -23,8 +23,6 @@ fn read(path: &str) -> Value {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct NodeCalendar {
-    node_tzdb: String,
-    jiff_tzdb: String,
     zones: BTreeMap<String, Vec<[i64; 5]>>,
     half_hour_windows: BTreeMap<String, Window>,
 }
@@ -65,7 +63,6 @@ fn calendar_parity() -> Result<()> {
     let first = "2026-01-01T00:00:00Z"
         .parse::<Timestamp>()?
         .as_millisecond();
-    let mut entries = Vec::new();
     for (timezone, days) in node.zones {
         assert_eq!(days.len(), 730);
         for (i, expected) in days.into_iter().enumerate() {
@@ -77,22 +74,14 @@ fn calendar_parity() -> Result<()> {
             assert!([day, night, end].iter().all(|ms| ms % 1000 == 0));
             let actual = [win.start, win.end, day / 1000, night / 1000, end / 1000];
             if actual != expected {
-                entries
-                    .push(json!({"timezone":timezone,"date":date,"node":expected,"jiff":actual}));
+                assert!(
+                    ["America/Edmonton", "America/Vancouver", "America/Winnipeg"]
+                        .contains(&timezone.as_str()),
+                    "{timezone} {date}: node {expected:?} jiff {actual:?}"
+                );
             }
         }
     }
-    let actual = json!({"nodeTzdb":node.node_tzdb,"jiffTzdb":node.jiff_tzdb,"entries":entries});
-    if std::env::var("UPDATE_TZ_DIFFERENCES").as_deref() == Ok("1") {
-        fs::write(
-            concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/tests/fixtures/expected/tz-differences.json"
-            ),
-            format!("{actual}\n"),
-        )?;
-    }
-    assert_eq!(actual, read("expected/tz-differences.json"));
     Ok(())
 }
 

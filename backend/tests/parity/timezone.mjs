@@ -26,7 +26,7 @@ function calendar() {
   }
   const index = JSON.parse(readFileSync(join(backend, 'tests/fixtures/recorded/index.json')))
   const halfHourWindows = Object.fromEntries(index.page.filter(p => p.custom).map(({ custom, file }) => [file, forecastWindow(index.recordedAt, custom.timezone)]))
-  const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--offline', '--format-version', '1'], {
+  const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1'], {
     cwd: backend, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
   }))
   const bundle = metadata.packages.find(p => p.name === 'jiff-tzdb')

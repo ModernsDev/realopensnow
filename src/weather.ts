@@ -137,7 +137,7 @@ export async function forecast(resort: Resort, point: QueryPoint, signal?: Abort
   const path = resort.custom
     ? '/api/forecast?' + new URLSearchParams({ lat: String(lat), lon: String(lon), elevation: String(point.elevation.value), timezone: resort.timezone, resortId: resort.id, pointId: point.id })
     : `/api/forecast/${point.id}`
-  const data = await siteWeather<Omit<ForecastWithReport, 'report'>>(path, signal, 20000)
+  const data = await siteWeather<Omit<ForecastWithReport, 'report'>>(path, signal, 30000)
   return { ...data, report: dailyReport(data, resort) }
 }
 

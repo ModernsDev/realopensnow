@@ -232,7 +232,7 @@ async fn catalog_prefers_ready_tracked_payload_and_reuses_demand_for_unready_poi
             calls[0].hours,
             calls[0].timeout
         ),
-        ("page", 12, 576, Duration::from_secs(12))
+        ("page", 12, 576, Duration::from_secs(20))
     );
 }
 

@@ -79,7 +79,7 @@ for (const [method, path, query, status] of [
   assert.equal(init.method, method)
   assert.equal(init.redirect, 'manual')
   assert.equal(init.body, undefined)
-  assert.deepEqual(timeout.mock.calls[0].arguments, [15000])
+  assert.deepEqual(timeout.mock.calls[0].arguments, [25000])
   assert.equal(init.signal, timeout.mock.calls[0].result)
   assert.deepEqual(Object.fromEntries(new Headers(init.headers)), { 'accept-language': 'en-US,en;q=0.9', 'cf-access-client-id': 'client', 'cf-access-client-secret': 'secret' })
 })

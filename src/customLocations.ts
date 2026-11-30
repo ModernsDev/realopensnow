@@ -50,7 +50,7 @@ function validTimezone(zone: unknown): zone is string {
 }
 
 export function resolveLocation(c: Coordinates, signal?: AbortSignal): Promise<{ elevation: number; timezone: string }> {
-  return siteWeather('/api/location?' + new URLSearchParams({ lat: String(c.lat), lon: String(c.lon) }), signal, 20000)
+  return siteWeather('/api/location?' + new URLSearchParams({ lat: String(c.lat), lon: String(c.lon) }), signal, 30000)
 }
 
 export function createLocation(name: string, c: Coordinates, elevation: number, timezone: string): CustomLocation {

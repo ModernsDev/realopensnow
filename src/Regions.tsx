@@ -44,7 +44,7 @@ export const Regions = memo(function Regions({ units }: { units: Units }) {
   const [, start, end] = forecastPeriods[period]
   useEffect(() => {
     const controller = new AbortController()
-    siteWeather<Sample[]>('/api/regions/north-america', controller.signal, 25000)
+    siteWeather<Sample[]>('/api/regions/north-america', controller.signal, 30000)
       .then(data => {
         const today = new Date().toISOString().slice(0, 10)
         if (!Array.isArray(data) || data.length !== regions.length * 2 || data.some(s =>

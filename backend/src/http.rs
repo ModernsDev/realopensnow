@@ -260,7 +260,7 @@ async fn cached_page<S: Store, U: Upstream>(
         .demand
         .cached(
             key,
-            Get::new(kind, source, MODELS.len(), hours, 12),
+            Get::new(kind, source, MODELS.len(), hours, 20),
             move |reply| {
                 let data = serde_json::from_slice(&reply.body)?;
                 page_forecast_for(&query, &data, &requested, &iso_ms(clock())?)
@@ -369,7 +369,7 @@ async fn location<S: Store, U: Upstream>(
         .demand
         .cached(
             format!("location:{lat}:{lon}"),
-            Get::new("location", source, 0, 24, 12),
+            Get::new("location", source, 0, 24, 20),
             |reply| {
                 let data: Value = serde_json::from_slice(&reply.body)?;
                 let n = data["elevation"]
@@ -421,7 +421,7 @@ async fn regions<S: Store, U: Upstream>(
         .demand
         .cached(
             format!("regions:{today}"),
-            Get::new("regions", source, 1, 14 * 24, 12),
+            Get::new("regions", source, 1, 14 * 24, 20),
             |reply| {
                 let data: Value = serde_json::from_slice(&reply.body)?;
                 ensure!(data.is_array(), "expected regional sample array");
@@ -474,7 +474,7 @@ async fn capture<S: Store, U: Upstream>(
     let hours = sample_hours(now, &resort.timezone, 1, 8)?;
     let reply = api
         .demand
-        .uncached(Get::new("snapshot", &spec.source, MODELS.len(), hours, 12))
+        .uncached(Get::new("snapshot", &spec.source, MODELS.len(), hours, 20))
         .await?;
     let requested = iso_ms(now).map_err(|_| Fault::Upstream)?;
     let fetched = iso_ms((api.now)()).map_err(|_| Fault::Upstream)?;

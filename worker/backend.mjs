@@ -1,18 +1,10 @@
 import { catalog } from './generated.js'
 import { localDate } from '../src/weather.ts'
 
-const groups = new Set(['catalog', 'snapshots', 'ondemand', 'regions'])
 const noStore = { 'cache-control': 'no-store' }
 const sixHours = 21600
 const encoder = new TextEncoder()
 const digest = value => crypto.subtle.digest('SHA-256', encoder.encode(value))
-
-export function weatherRoutes(env) {
-  const routes = env.WEATHER_ROUTES === '' ? [] : typeof env.WEATHER_ROUTES === 'string' && env.WEATHER_ROUTES.split(',').map(group => group.trim())
-  if (!routes || routes.some(group => !groups.has(group))) console.error('Invalid WEATHER_ROUTES', env.WEATHER_ROUTES)
-  else if (!['open', 'frozen'].includes(env.SNAPSHOT_WRITES)) console.error('Invalid SNAPSHOT_WRITES', env.SNAPSHOT_WRITES)
-  else return new Set(routes)
-}
 
 export async function trackedPoints(request, env) {
   if (request.method !== 'GET') return new Response(null, { status: 405, headers: noStore })

@@ -21,10 +21,10 @@ const now = Date.parse('2026-11-28T05:30:00Z')
 const forecast = { fetched: new Date(now).toISOString(), dates: ['2026-11-27'], timezone: 'America/Denver' }
 const unavailable = 'The weather service is unavailable. Please try again later.'
 
-function setup(t: TestContext, routes = '') {
+function setup(t: TestContext) {
   const db = { first: t.mock.fn(() => null), all: t.mock.fn(() => ({ results: [] })) }
   const env = {
-    WEATHER_ROUTES: routes, SNAPSHOT_WRITES: 'open', BACKEND_ORIGIN: 'https://backend.example',
+    BACKEND_ORIGIN: 'https://backend.example',
     ACCESS_CLIENT_ID: 'client', ACCESS_CLIENT_SECRET: 'secret', WORKER_SECRET: 'worker-secret',
     WEATHER_LIMIT: { limit: t.mock.fn(() => ({ success: true })) },
     DB: { prepare: t.mock.fn((_sql: string) => ({ ...db, bind: () => db })) },
@@ -51,32 +51,16 @@ async function checkError(response: Response, status: number, error: string) {
   assert.deepEqual(await response.json(), { error })
 }
 
-test('default routes use the local forecast, history, accuracy and snapshot handlers', async t => {
-  const { env, upstream, request } = setup(t)
-  assert.equal((await request(point)).status, 404)
-  assert.match(env.DB.prepare.mock.calls[0].arguments[0], /FROM forecast_latest/)
-  assert.deepEqual(await (await request(history)).json(), { snapshots: [], next: null })
-  assert.match(env.DB.prepare.mock.calls[1].arguments[0], /FROM forecast_snapshots/)
-  await checkError(await request(accuracy), 404, 'This point has no co-located new snow observations.')
-  for (const path of ['/api/forecast?lat=45', '/api/location?lat=45', regions]) assert.equal((await request(path)).status, 404)
-  assert.equal(upstream.mock.callCount(), 0)
-  upstream.mock.mockImplementation(async () => new Response(null, { status: 429 }))
-  await checkError(await request(history, 'POST'), 429, 'Open-Meteo is rate limiting requests; no snapshot was saved.')
-  assert.equal(upstream.mock.callCount(), 1)
-  assert.equal(new URL(String(upstream.mock.calls[0].arguments[0])).hostname, 'api.open-meteo.com')
-  assert.equal(env.WEATHER_LIMIT.limit.mock.callCount(), 0)
-})
-
-for (const [group, method, path, query, status] of [
-  ['catalog', 'GET', point, '', 200],
-  ['snapshots', 'GET', history, 'before=42', 200],
-  ['snapshots', 'POST', history, 'before=42', 201],
-  ['snapshots', 'GET', accuracy, '', 404],
-  ['ondemand', 'GET', '/api/forecast', 'lat=45&lon=-72&elevation=314&timezone=America%2FDenver&resortId=alta&pointId=alta-base', 422],
-  ['ondemand', 'GET', '/api/location', 'lat=45&lon=-72', 200],
-  ['regions', 'GET', regions, '', 503],
-] as const) test(`${group} forwards ${method} ${path} with the route's query and headers`, async t => {
-  const { env, request, upstream } = setup(t, group)
+for (const [method, path, query, status] of [
+  ['GET', point, '', 200],
+  ['GET', history, 'before=42', 200],
+  ['POST', history, 'before=42', 201],
+  ['GET', accuracy, '', 404],
+  ['GET', '/api/forecast', 'lat=45&lon=-72&elevation=314&timezone=America%2FDenver&resortId=alta&pointId=alta-base', 422],
+  ['GET', '/api/location', 'lat=45&lon=-72', 200],
+  ['GET', regions, '', 503],
+] as const) test(`forwards ${method} ${path} with the route's query and headers`, async t => {
+  const { env, request, upstream } = setup(t)
   const raw = '{  "result": true }\n'
   const type = 'application/json; charset=utf-8'
   upstream.mock.mockImplementation(async () => new Response(raw, { status, headers: { 'content-type': type, 'set-cookie': 'private=1', 'cache-control': 'public' } }))
@@ -100,26 +84,8 @@ for (const [group, method, path, query, status] of [
   assert.deepEqual(Object.fromEntries(new Headers(init.headers)), { 'accept-language': 'en-US,en;q=0.9', 'cf-access-client-id': 'client', 'cf-access-client-secret': 'secret' })
 })
 
-test('invalid switches fail visibly before dispatch', async t => {
-  const { env, error, upstream, request } = setup(t, 'snapshots,unknown')
-  assert.equal((await request(history)).status, 500)
-  env.WEATHER_ROUTES = ''
-  env.SNAPSHOT_WRITES = 'closed'
-  assert.equal((await request(point)).status, 500)
-  assert.equal(error.mock.callCount(), 2)
-  assert.equal(upstream.mock.callCount(), 0)
-  assert.equal(env.DB.prepare.mock.callCount(), 0)
-})
-
-test('freeze, point validation and POST origin checks precede backend access', async t => {
+test('point validation and POST origin checks precede backend access', async t => {
   const { env, upstream, request } = setup(t)
-  env.SNAPSHOT_WRITES = 'frozen'
-  for (const routes of ['', 'catalog,snapshots']) {
-    env.WEATHER_ROUTES = routes
-    await checkError(await request(history, 'POST'), 503, 'Saving snapshots is paused. Please try again later.')
-    await checkError(await request(history, 'POST', { origin: 'https://other.example', 'accept-language': 'en-US' }), 503, '快照保存暂时关闭，请稍后再试。')
-  }
-  env.SNAPSHOT_WRITES = 'open'
   assert.equal((await request(history, 'POST', { origin: 'https://other.example' })).status, 403)
   for (const path of [point, history, accuracy]) assert.equal((await request(path.replace('alta-base', 'unknown'))).status, 404)
   assert.equal(upstream.mock.callCount(), 0)
@@ -128,7 +94,7 @@ test('freeze, point validation and POST origin checks precede backend access', a
 })
 
 test('rate limits reject forwarding before fetch or cache lookup', async t => {
-  const { env, request, upstream, cache } = setup(t, 'catalog,ondemand')
+  const { env, request, upstream, cache } = setup(t)
   env.WEATHER_LIMIT.limit.mock.mockImplementation(() => ({ success: false }))
   await checkError(await request(point), 429, 'Too many requests. Please try again later.')
   await checkError(await request('/api/location', 'GET', { 'accept-language': 'zh' }), 429, '请求过于频繁，请稍后重试。')
@@ -137,7 +103,7 @@ test('rate limits reject forwarding before fetch or cache lookup', async t => {
 })
 
 test('access errors log the status and bypass cached forecasts', async t => {
-  const { request, upstream, error, cache } = setup(t, 'catalog')
+  const { request, upstream, error, cache } = setup(t)
   for (const status of [301, 302, 307, 401, 403]) {
     upstream.mock.mockImplementation(async () => new Response(null, { status }))
     await checkError(await request(point), 502, unavailable)
@@ -147,7 +113,7 @@ test('access errors log the status and bypass cached forecasts', async t => {
 })
 
 test('timeout and network errors use localized errors or a fresh catalog forecast', async t => {
-  const { request, upstream, error, cache } = setup(t, 'catalog')
+  const { request, upstream, error, cache } = setup(t)
   for (const [name, status] of [['TimeoutError', 504], ['TypeError', 502]] as const) {
     upstream.mock.mockImplementation(async () => { throw new DOMException('connection failed', name) })
     cache.match.mock.mockImplementation(async () => undefined)
@@ -160,7 +126,7 @@ test('timeout and network errors use localized errors or a fresh catalog forecas
 })
 
 test('catalog caches only fresh forecasts and rechecks age and local date on fallback', async t => {
-  const { ctx, request, upstream, cache } = setup(t, 'catalog')
+  const { ctx, request, upstream, cache } = setup(t)
   const key = origin + '/__cache/forecast/alta-base?catalog=fixture-digest'
   const raw = JSON.stringify(forecast, null, 2)
   upstream.mock.mockImplementation(async () => new Response(raw, { headers: { 'content-type': 'application/json' } }))

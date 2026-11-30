@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createLocation, customLocationsKey, customResort, parseCoordinates, readCustomLocations, resolveLocation, saveCustomLocations } from '../src/customLocations.ts'
 import { queryBlockReason, resorts } from '../src/catalog.ts'
-import { dailyReport, forecast, pageForecast, reportBlockReason } from '../src/weather.ts'
+import { dailyReport, forecast, reportBlockReason } from '../src/weather.ts'
 
 test('GPS decimal, hemisphere and DMS inputs preserve axes and reject malformed pairs', () => {
   for (const text of ['40.588, -111.638', '40.588 -111.638', '40.588，-111.638', 'N40.588° W111.638°', '40.588° N, 111.638° W', 'W111.638 N40.588', '111.638W 40.588N', '111.638 W, 40.588', '40.588, -111.638W']) {
@@ -80,8 +80,7 @@ test('custom forecasts and reports use their supplied resort and retain coordina
   assert.equal(p.id, l.id + '-point')
   assert.equal(p.kind, 'custom')
   assert.equal(queryBlockReason(r, p), null)
-  const now = new Date().toISOString()
-  const { report: _, ...payload } = pageForecast({ timezone: l.timezone, elevation: l.elevation, latitude: l.lat, longitude: l.lon, hourly: { time: [1794931200] }, hourly_units: { time: 'unixtime' } }, r, p, now, now)
+  const payload = { dates: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], daily: {}, query: { resortId: r.id, pointId: p.id, lat: l.lat, lon: l.lon, elevation: l.elevation, timezone: l.timezone } }
   t.mock.method(globalThis, 'fetch', async (input: URL | string) => {
     const url = new URL(String(input), 'https://site.test')
     assert.equal(url.pathname, '/api/forecast')

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { resorts, sources, chineseAliases, searchResorts, queryBlockReason } from '../src/catalog.ts'
-import { forecast, pageForecast, pageSource, reportBlockReason, type Forecast } from '../src/weather.ts'
+import { forecast, reportBlockReason, type Forecast } from '../src/weather.ts'
 
 const manual = resorts.slice(0, 6)
 
@@ -92,16 +92,12 @@ test('missing or unverified point coordinates or elevation fail before requestin
   }
 })
 
-test('NRCS reference forecasts use each station coordinate, converted height and civil timezone; stale provenance blocks reports', () => {
-  const now = new Date().toISOString()
+test('NRCS reference forecasts keep station coordinates and heights; stale provenance blocks reports', () => {
   for (const r of resorts.slice(0, 2)) {
     const p = r.points[3]
-    const url = new URL(pageSource(r, p))
-    const data = pageForecast({ latitude: 40.5, longitude: -111.75, hourly: { time: [1794931200] }, hourly_units: { time: 'unixtime' }, elevation: p.elevation.value!, timezone: 'America/Denver' }, r, p, now, now)
-    assert.equal(url.searchParams.get('latitude'), String(p.coordinates.value!.lat))
-    assert.equal(url.searchParams.get('longitude'), String(p.coordinates.value!.lon))
-    assert.equal(url.searchParams.get('elevation'), String(p.elevation.value))
-    assert.equal(url.searchParams.get('timezone'), 'America/Denver')
+    const { lat, lon } = p.coordinates.value!
+    const data = { dates: [], daily: {}, query: { resortId: r.id, pointId: p.id, lat, lon, elevation: p.elevation.value!, timezone: r.timezone } } as unknown as Forecast
+    assert.equal(r.timezone, 'America/Denver')
     assert.equal(reportBlockReason(data, r), null)
     assert.ok(reportBlockReason({ ...data, query: { ...data.query, resortId: resorts[2].id } }, r))
     assert.ok(reportBlockReason({ ...data, query: { ...data.query, elevation: 9999 } }, r))

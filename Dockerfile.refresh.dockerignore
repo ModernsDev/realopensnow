@@ -1,6 +1,0 @@
-*
-!package.json
-!wrangler.jsonc
-!src
-!worker
-!scripts/refresh-forecasts.mjs

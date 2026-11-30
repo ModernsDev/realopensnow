@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aggregateHourly, aggregatePeriods, upcomingNights, availableModels, pastDates, rangeSeries, forecastDates, forecastExpired, forecast, inZone, models, requestZone, slicePeriod, snow, spread, total, value, type Forecast } from '../src/weather.ts'
+import { aggregateHourly, aggregatePeriods, upcomingNights, availableModels, pastDates, rangeSeries, dailyReport, forecastDates, forecastExpired, forecast, inZone, models, pageForecast, pageSource, requestZone, slicePeriod, snow, spread, total, value, type Forecast } from '../src/weather.ts'
 import { resorts } from '../src/catalog.ts'
 
 function hours(start: string, count: number, timezone = 'America/Denver') {
@@ -214,36 +214,43 @@ test('cm/in convert the same unrounded daily values and seven-day totals exactly
   assert.equal(snow(total(data, models[1].id), 'cm'), '426.7')
 })
 
-test('API request explicitly fixes units and epoch times; network/HTTP/schema failures never become forecast data', async () => {
-  const original = globalThis.fetch
+test('page source fixes units and epoch times; schema failures never become forecast data', () => {
+  const [resort, point] = [resorts[0], resorts[0].points[3]]
+  const url = new URL(pageSource(resort, point))
+  assert.equal(url.origin + url.pathname, 'https://api.open-meteo.com/v1/forecast')
+  assert.equal(url.searchParams.get('timeformat'), 'unixtime')
+  assert.equal(url.searchParams.get('hourly'), 'snowfall,temperature_2m,wind_gusts_10m,rain,freezing_level_height')
+  assert.equal(url.searchParams.get('temperature_unit'), 'celsius')
+  assert.equal(url.searchParams.get('wind_speed_unit'), 'kmh')
+  assert.equal(url.searchParams.get('precipitation_unit'), 'mm')
+  assert.equal(url.searchParams.get('timezone'), 'America/Denver')
+  assert.equal(url.searchParams.get('models'), models.map(m => m.id).join(','))
+  assert.equal(url.searchParams.get('past_days'), '8')
   const raw = hours('2026-11-17T08:00:00Z', 168)
-  try {
-    globalThis.fetch = async input => {
-      const url = new URL(String(input))
-      assert.equal(url.searchParams.get('timeformat'), 'unixtime')
-      assert.equal(url.searchParams.get('hourly'), 'snowfall,temperature_2m,wind_gusts_10m,rain,freezing_level_height')
-      assert.equal(url.searchParams.get('temperature_unit'), 'celsius')
-      assert.equal(url.searchParams.get('wind_speed_unit'), 'kmh')
-      assert.equal(url.searchParams.get('precipitation_unit'), 'mm')
-      assert.equal(url.searchParams.get('timezone'), 'America/Denver')
-      assert.equal(url.searchParams.get('models'), models.map(m => m.id).join(','))
-      return Response.json(raw)
-    }
-    const data = await forecast(resorts[0], resorts[0].points[3])
-    assert.equal(new URL(data.source).searchParams.get('past_days'), '8')
-    assert.equal(data.past.dates.length, 7)
-    assert.ok(data.source.startsWith('https://api.open-meteo.com/v1/forecast?'))
-    assert.ok(Date.parse(data.fetched) >= Date.parse(data.requested))
-    assert.deepEqual(data.grid, { lat: 40.5, lon: -111.75 })
-    globalThis.fetch = async () => new Response('', { status: 429 })
-    await assert.rejects(forecast(resorts[0], resorts[0].points[3]), /429/)
-    globalThis.fetch = async () => { throw new TypeError('offline') }
-    await assert.rejects(forecast(resorts[0], resorts[0].points[3]), /offline/)
-    globalThis.fetch = async () => Response.json({ ...raw, elevation: 10 })
-    await assert.rejects(forecast(resorts[0], resorts[0].points[3]), /高度/)
-    globalThis.fetch = async () => Response.json({ ...raw, hourly: {} })
-    await assert.rejects(forecast(resorts[0], resorts[0].points[3]), /时间轴/)
-  } finally { globalThis.fetch = original }
+  const now = new Date().toISOString()
+  const data = pageForecast(raw, resort, point, now, now)
+  assert.equal(data.past.dates.length, 7)
+  assert.equal(data.source, url.href)
+  assert.deepEqual(data.grid, { lat: 40.5, lon: -111.75 })
+  assert.throws(() => pageForecast({ ...raw, elevation: 10 }, resort, point, now, now), /高度/)
+  assert.throws(() => pageForecast({ ...raw, hourly: {} }, resort, point, now, now), /时间轴/)
+})
+
+test('forecast reads the site API, rebuilds the report and shows the API error text', async t => {
+  const [resort, point] = [resorts[0], resorts[0].points[3]]
+  const now = new Date().toISOString()
+  const { report: _, ...payload } = pageForecast(hours('2026-11-17T08:00:00Z', 168), resort, point, now, now)
+  const fetch = t.mock.method(globalThis, 'fetch', async (input: URL | string, init: RequestInit) => {
+    assert.equal(String(input), `/api/forecast/${point.id}`)
+    assert.equal(new Headers(init.headers).get('accept-language'), 'zh')
+    return Response.json(payload)
+  })
+  const data = await forecast(resort, point)
+  assert.deepEqual(data.report, dailyReport(payload, resort))
+  fetch.mock.mockImplementationOnce(async () => Response.json({ error: '天气服务暂不可用，请稍后重试。' }, { status: 502 }))
+  await assert.rejects(forecast(resort, point), /天气服务暂不可用/)
+  fetch.mock.mockImplementationOnce(async () => new Response('', { status: 503 }))
+  await assert.rejects(forecast(resort, point), /失败.*503/)
 })
 
 test('forecast expires at six hours or when the resort advances to its next civil date', () => {
@@ -269,8 +276,7 @@ test('weighted blend uses fixed weights, renormalizes over available models and 
   assert.equal(spread(data, 'snowfall_sum', 2), null)
 })
 
-test('models without data at a location are hidden and do not block the report or shift the blend', async () => {
-  const original = globalThis.fetch
+test('models without data at a location are hidden and do not block the report or shift the blend', () => {
   const raw = hours('2026-11-17T08:00:00Z', 168)
   const now = new Date().toISOString()
   const start = Date.parse(forecastDates(now, 'America/Denver')[0]) / 1000 - 86400
@@ -281,9 +287,8 @@ test('models without data at a location are hidden and do not block the report o
   delete raw.hourly.wind_gusts_10m_icon_d2
   raw.hourly.wind_gusts_10m_ecmwf_aifs025_single.fill(null)
   raw.hourly.snowfall_gfs_hrrr.fill(9).fill(null, 91)
-  try {
-    globalThis.fetch = async () => Response.json(raw)
-    const data = await forecast(resorts[0], resorts[0].points[3])
+  {
+    const data = pageForecast(raw, resorts[0], resorts[0].points[3], now, now)
     const ids = (field?: string) => availableModels(data, field).map(m => m.id)
     assert.deepEqual(data.periods.dates, [...data.past.dates, ...data.extended.dates].flatMap(date => [`${date}-day`, `${date}-night`]))
     const lastNight = data.periods.dates.indexOf(`${data.past.dates.at(-1)}-night`)
@@ -297,7 +302,7 @@ test('models without data at a location are hidden and do not block the report o
     const sum = models.reduce((n, m) => n + m.weight, 0) - weight('icon_d2')
     assert.equal(value(data, 'snowfall_sum', 'weighted', 0), ((sum - weight('gfs_hrrr')) * 24 + weight('gfs_hrrr') * 216) / sum)
     assert.equal('blocked' in data.report, false)
-  } finally { globalThis.fetch = original }
+  }
 })
 
 test('periods beyond a model horizon stay missing while nearer periods keep complete totals', () => {

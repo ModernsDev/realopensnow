@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react'
 
 import { PeriodPicker } from './PeriodPicker'
-import { defaultPeriod, forecastPeriods } from './weather'
+import { defaultPeriod, forecastPeriods, siteWeather } from './weather'
 import { RegionMap, boundaries, regionLabel, snowQuality, type SnowQuality } from './RegionMap'
 import { t } from './i18n'
 import { snow } from './weather'
@@ -44,16 +44,8 @@ export const Regions = memo(function Regions({ units }: { units: Units }) {
   const [, start, end] = forecastPeriods[period]
   useEffect(() => {
     const controller = new AbortController()
-    const query = new URLSearchParams({
-      latitude: regions.flatMap(r => [r[2], r[4]]).join(','),
-      longitude: regions.flatMap(r => [r[3], r[5]]).join(','),
-      forecast_days: '14', daily: 'snowfall_sum,rain_sum,temperature_2m_min,temperature_2m_max', models: 'gfs_seamless', timezone: 'GMT',
-    })
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(25000)])
-    fetch('https://api.open-meteo.com/v1/forecast?' + query, { signal, cache: 'no-store' })
-      .then(async response => {
-        if (!response.ok) throw new Error(t('预报服务返回 ', 'Forecast service returned ') + response.status)
-        const data: Sample[] = await response.json()
+    siteWeather<Sample[]>('/api/regions/north-america', controller.signal, 25000)
+      .then(data => {
         const today = new Date().toISOString().slice(0, 10)
         if (!Array.isArray(data) || data.length !== regions.length * 2 || data.some(s =>
           s.daily_units?.snowfall_sum !== 'cm' || s.daily?.time?.length !== 14 || s.daily.time[0] !== today ||

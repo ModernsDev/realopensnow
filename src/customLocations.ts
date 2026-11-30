@@ -1,5 +1,6 @@
 import { t } from './i18n.ts'
 import { mapped, type Coordinates, type Resort } from './catalog.ts'
+import { siteWeather } from './weather.ts'
 
 export const customLocationsKey = 'snow-custom-locations'
 export type CustomLocation = { id: string; name: string; lat: number; lon: number; elevation: number; timezone: string; createdOn: string }
@@ -48,21 +49,8 @@ function validTimezone(zone: unknown): zone is string {
   }
 }
 
-export async function resolveLocation(c: Coordinates, signal?: AbortSignal): Promise<{ elevation: number; timezone: string }> {
-  const params = new URLSearchParams({ latitude: String(c.lat), longitude: String(c.lon), timezone: 'auto', forecast_days: '1', daily: 'snowfall_sum' })
-  const timeout = AbortSignal.timeout(20000)
-  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
-  if (response.status === 429) throw new Error(t('天气服务已限流（429），请稍后重试。', 'The weather service is rate limiting requests (429). Please try again later.'))
-  if (!response.ok) throw new Error(t(`天气服务请求失败（${response.status}）`, `Weather service request failed (${response.status})`))
-  let data
-  try {
-    data = await response.json()
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error
-    throw new Error(t('天气服务返回的地点数据无效', 'The weather service returned invalid location data'))
-  }
-  if (!Number.isFinite(data?.elevation) || data.elevation < -500 || data.elevation > 9000 || !validTimezone(data.timezone)) throw new Error(t('天气服务返回的海拔或时区无效', 'The weather service returned an invalid elevation or time zone'))
-  return { elevation: Math.round(data.elevation), timezone: data.timezone }
+export function resolveLocation(c: Coordinates, signal?: AbortSignal): Promise<{ elevation: number; timezone: string }> {
+  return siteWeather('/api/location?' + new URLSearchParams({ lat: String(c.lat), lon: String(c.lon) }), signal, 20000)
 }
 
 export function createLocation(name: string, c: Coordinates, elevation: number, timezone: string): CustomLocation {

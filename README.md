@@ -16,7 +16,7 @@
 
 ```sh
 npm install
-npm run dev      # 纯前端，浏览器直连 Open-Meteo
+npm run dev      # 纯前端，天气请求代理到 snow.moderns.dev
 npm test
 npm run lint
 npm run build
@@ -67,7 +67,7 @@ npm run build:site && npx wrangler d1 migrations apply DB --local && npx wrangle
 
 界面支持中文和英文：设置里选过的语言（localStorage `snow-lang`）优先，否则浏览器首选语言为 zh* 时显示中文，其余显示英文。数据内的中文地名和站点名在英文界面按规则换算显示，存储数据不变。
 
-自定义地点保存在浏览器 localStorage，海拔与时区由 Open-Meteo 按坐标解析，海拔可手填。自定义地点不上报 Worker，也不支持快照和测站雪况。
+自定义地点保存在浏览器 localStorage，海拔与时区由天气后端向 Open-Meteo 按坐标解析，海拔可手填。查询自定义地点的预报时，坐标经 Worker 发到天气后端，会出现在 Cloudflare 与后端日志里。自定义地点不支持快照和测站雪况。
 
 工作台按雪场独立保存当前查询点 ID（仅本页状态），默认选择山脚。390px 下图表和明细在各自区域内滚动，可用键盘操作。请求失败与重试期间保留错误，成功后才清除，取消请求的响应不再写入状态。
 
@@ -91,7 +91,7 @@ Waterbury 参考点按 CoCoRaHS 公布的同址坐标与 458 ft 海拔（139.6 m
 
 账户：Google 登录由 Better Auth 处理。D1 中共享数据为预报缓存、天气配额和预报快照；个人数据按用户存于 `user_settings`（单位、权重、隐藏模型）、`user_favorites`、`user_locations`。cookie 只保存登录会话。未登录时数据只存在本机；首次登录上传本机数据，之后以云端为准。`GOOGLE_CLIENT_ID` 在 `wrangler.jsonc` 的 vars 中（Google Cloud 项目 realopensnow），线上需配置 Worker secrets `BETTER_AUTH_SECRET`、`GOOGLE_CLIENT_SECRET`，Google OAuth 回调地址为 `https://snow.moderns.dev/api/auth/callback/google`。
 
-公开站由浏览器直接请求 Open-Meteo。免费发布不配置 API 密钥。改为商业用途前需获得对应 API 许可与服务端密钥并重新审核发布条件。
+公开站的天气数据由 EC2 上的天气后端请求 Open-Meteo，浏览器只请求本站接口。免费发布不配置 API 密钥。改为商业用途前需获得对应 API 许可与服务端密钥并重新审核发布条件。
 
 客户端以数据获取时间起算六小时或雪场当地换日作为失效边界。刷新失败、限流和过期状态在预报、对比与雪报入口均有明确提示。
 

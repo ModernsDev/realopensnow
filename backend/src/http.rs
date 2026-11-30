@@ -238,7 +238,7 @@ async fn cached_page<S: Store, U: Upstream>(
         .demand
         .cached(
             key,
-            Get::new(kind, source, MODELS.len(), hours, 12),
+            Get::new(kind, source, MODELS.len(), hours, 20),
             move |reply| {
                 let data = serde_json::from_slice(&reply.body)?;
                 page_forecast_for(&query, &data, &requested, &iso_ms(clock())?)
@@ -347,7 +347,7 @@ async fn location<S: Store, U: Upstream>(
         .demand
         .cached(
             format!("location:{lat}:{lon}"),
-            Get::new("location", source, 0, 24, 12),
+            Get::new("location", source, 0, 24, 20),
             |reply| {
                 let data: Value = serde_json::from_slice(&reply.body)?;
                 let n = data["elevation"]
@@ -399,7 +399,7 @@ async fn regions<S: Store, U: Upstream>(
         .demand
         .cached(
             format!("regions:{today}"),
-            Get::new("regions", source, 1, 14 * 24, 12),
+            Get::new("regions", source, 1, 14 * 24, 20),
             |reply| {
                 let data: Value = serde_json::from_slice(&reply.body)?;
                 ensure!(data.is_array(), "expected regional sample array");

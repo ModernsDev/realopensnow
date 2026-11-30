@@ -1,17 +1,10 @@
 import { catalog } from './generated.js'
 import { localDate } from '../src/weather.ts'
 
-const groups = new Set(['catalog', 'ondemand', 'regions'])
 const noStore = { 'cache-control': 'no-store' }
 const sixHours = 21600
 const encoder = new TextEncoder()
 const digest = value => crypto.subtle.digest('SHA-256', encoder.encode(value))
-
-export function weatherRoutes(env) {
-  const routes = env.WEATHER_ROUTES === '' ? [] : typeof env.WEATHER_ROUTES === 'string' && env.WEATHER_ROUTES.split(',').map(group => group.trim())
-  if (!routes || routes.some(group => !groups.has(group))) console.error('Invalid WEATHER_ROUTES', env.WEATHER_ROUTES)
-  else return new Set(routes)
-}
 
 export async function trackedPoints(request, env) {
   if (request.method !== 'GET') return new Response(null, { status: 405, headers: noStore })
@@ -45,7 +38,7 @@ export async function forwardWeather(request, env, ctx, url, params, forecastPoi
   if (request.headers.has('accept-language')) headers.set('accept-language', request.headers.get('accept-language'))
   const cacheKey = forecastPoint && new Request(`${url.origin}/__cache/forecast/${forecastPoint}?catalog=${catalog.digest}`)
   const unavailable = status => fail(status, '天气服务暂不可用，请稍后重试。', 'The weather service is unavailable. Please try again later.')
-  const signal = AbortSignal.timeout(15000)
+  const signal = AbortSignal.timeout(25000)
   let failureStatus = 502
   try {
     const response = await fetch(target, { method: request.method, headers, redirect: 'manual', signal })

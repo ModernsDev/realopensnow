@@ -19,26 +19,20 @@ test('GPS decimal, hemisphere and DMS inputs preserve axes and reject malformed 
   }
 })
 
-test('location lookup sends one unrounded forecast request and exposes upstream and cancellation failures', async t => {
+test('location lookup asks the site API and passes cancellation and error text through', async t => {
   const c = { lat: 40.588000123, lon: -111.638000987 }
   const controller = new AbortController()
   const fetch = t.mock.method(globalThis, 'fetch', async (input: URL | string, init: RequestInit) => {
-    const url = new URL(input)
-    assert.equal(url.origin + url.pathname, 'https://api.open-meteo.com/v1/forecast')
-    assert.deepEqual(Object.fromEntries(url.searchParams), { latitude: String(c.lat), longitude: String(c.lon), timezone: 'auto', forecast_days: '1', daily: 'snowfall_sum' })
+    const url = new URL(String(input), 'https://site.test')
+    assert.equal(url.pathname, '/api/location')
+    assert.deepEqual(Object.fromEntries(url.searchParams), { lat: String(c.lat), lon: String(c.lon) })
     assert.ok(init.signal instanceof AbortSignal)
-    return Response.json({ elevation: 2603.6, timezone: 'America/Denver' })
+    return Response.json({ elevation: 2604, timezone: 'America/Denver' })
   })
   assert.deepEqual(await resolveLocation(c, controller.signal), { elevation: 2604, timezone: 'America/Denver' })
   assert.equal(fetch.mock.callCount(), 1)
-  for (const [response, expected] of [
-    [new Response('', { status: 429 }), /限流.*429/], [new Response('', { status: 503 }), /失败.*503/],
-    [new Response('{'), /数据无效/], [Response.json(null), /无效/], [Response.json({ elevation: null, timezone: 'UTC' }), /无效/],
-    [Response.json({ elevation: 12, timezone: 'Unknown/Mountain' }), /无效/],
-  ] as const) {
-    fetch.mock.mockImplementationOnce(async () => response)
-    await assert.rejects(resolveLocation(c), expected)
-  }
+  fetch.mock.mockImplementationOnce(async () => Response.json({ error: '坐标无效' }, { status: 400 }))
+  await assert.rejects(resolveLocation(c), /坐标无效/)
   controller.abort()
   fetch.mock.mockImplementationOnce(async (_input: URL | string, init: RequestInit) => {
     init.signal!.throwIfAborted()
@@ -86,7 +80,13 @@ test('custom forecasts and reports use their supplied resort and retain coordina
   assert.equal(p.id, l.id + '-point')
   assert.equal(p.kind, 'custom')
   assert.equal(queryBlockReason(r, p), null)
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ timezone: l.timezone, elevation: l.elevation, latitude: l.lat, longitude: l.lon, hourly: { time: [1794931200] }, hourly_units: { time: 'unixtime' } }))
+  const payload = { dates: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], daily: {}, query: { resortId: r.id, pointId: p.id, lat: l.lat, lon: l.lon, elevation: l.elevation, timezone: l.timezone } }
+  t.mock.method(globalThis, 'fetch', async (input: URL | string) => {
+    const url = new URL(String(input), 'https://site.test')
+    assert.equal(url.pathname, '/api/forecast')
+    assert.deepEqual(Object.fromEntries(url.searchParams), { lat: String(l.lat), lon: String(l.lon), elevation: String(l.elevation), timezone: l.timezone, resortId: r.id, pointId: p.id })
+    return Response.json(payload)
+  })
   const f = await forecast(r, p)
   assert.equal(reportBlockReason(f, r), null)
   assert.match(f.report.blocked!, /七日预报数据不完整/)

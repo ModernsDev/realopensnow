@@ -10,7 +10,7 @@ use tokio::{
     time::{Instant, timeout_at},
 };
 
-pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(14);
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(22);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FetchError {

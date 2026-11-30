@@ -54,7 +54,7 @@ systemctl daemon-reload
 systemctl enable --now snow-api.service snow-tunnel.service snow-refresh.timer
 systemctl restart snow-api.service
 timeout 60 bash -euo pipefail -c '
-  until observed=$(curl -fsS --max-time 3 http://127.0.0.1:8010/healthz | python3 -c "import json,sys; print(json.load(sys.stdin)[\"sha\"])") && [[ $observed == "$1" ]]; do sleep 1; done
+  until observed=$(curl -fsS --max-time 3 http://127.0.0.1:8010/healthz 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)[\"sha\"])" 2>/dev/null) && [[ $observed == "$1" ]]; do sleep 1; done
 ' _ "$sha" || { echo "API did not report $sha within 60s" >&2; exit 1; }
 docker image ls --digests --format '{{.Tag}} {{.Digest}}' "$repo" | while read -r tag hash; do
   [[ "$repo@$hash" != "$digest" ]] || continue

@@ -79,7 +79,7 @@ impl Network {
     pub fn new() -> Result<Self> {
         Ok(Self(
             reqwest::Client::builder()
-                .timeout(Duration::from_secs(12))
+                .timeout(Duration::from_secs(20))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
         ))

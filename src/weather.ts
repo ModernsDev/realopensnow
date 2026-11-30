@@ -1,4 +1,4 @@
-import { t } from './i18n.ts'
+import { lang, t } from './i18n.ts'
 import { queryBlockReason, type Resort, type QueryPoint } from './catalog.ts'
 export { resorts } from './catalog.ts'
 export type { Resort } from './catalog.ts'
@@ -245,44 +245,23 @@ export function pageForecast(data: Parameters<typeof forecastBatch>[0], resort: 
   return { ...batch, extended, past, periods, report: dailyReport(batch, resort) }
 }
 
-async function storedForecast(point: QueryPoint, signal: AbortSignal) {
-  const response = await fetch(`/api/forecast/${point.id}`, { cache: 'no-store', signal })
-  if (response.status === 404) return null
-  if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  const data: ForecastWithReport = await response.json()
-  return forecastExpired(data, Date.now()) ? null : data
+export async function siteWeather<T>(path: string, signal: AbortSignal | undefined, timeout: number): Promise<T> {
+  const limit = AbortSignal.timeout(timeout)
+  const response = await fetch(path, { cache: 'no-store', headers: { 'accept-language': lang }, signal: signal ? AbortSignal.any([signal, limit]) : limit })
+  if (response.ok) return response.json()
+  const body = await response.json().catch(() => null)
+  throw new Error(typeof body?.error === 'string' ? body.error : t(`天气服务请求失败（${response.status}）`, `Weather service request failed (${response.status})`))
 }
 
 export async function forecast(resort: Resort, point: QueryPoint, signal?: AbortSignal): Promise<ForecastWithReport> {
   const blocked = queryBlockReason(resort, point)
   if (blocked) throw new Error(blocked)
-  const requested = new Date().toISOString()
-  const hosted = import.meta.env?.VITE_HOSTED_FORECAST === '1'
-  const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000)
-  if (hosted && !resort.custom) {
-    try {
-      const stored = await storedForecast(point, requestSignal)
-      if (stored) return stored
-    } catch (error) {
-      if (signal?.aborted) throw error
-      console.warn('stored_forecast', point.id, error instanceof Error ? error.message : error)
-    }
-  }
-  let data
-  try {
-    const zone = requestZone(resort.timezone)
-    const response = await fetch(pageSource(resort, point, zone), { cache: 'no-store', signal: requestSignal })
-    if (response.status === 429) throw new Error(t('天气服务已限流（429），请稍后重试。', 'The weather service is rate limiting requests (429). Please try again later.'))
-    if (!response.ok) throw new Error(t(`天气服务请求失败（${response.status}）`, `Weather service request failed (${response.status})`))
-    data = inZone(await response.json(), zone, resort.timezone)
-  } catch (error) {
-    if (hosted && !resort.custom && !signal?.aborted) {
-      const kind = error instanceof Error && error.message.includes('429') ? 'rate_limit' : 'request'
-      navigator.sendBeacon(`/api/weather-error/${point.id}?kind=${kind}`)
-    }
-    throw error
-  }
-  return pageForecast(data, resort, point, requested, new Date().toISOString())
+  const { lat, lon } = point.coordinates.value!
+  const path = resort.custom
+    ? '/api/forecast?' + new URLSearchParams({ lat: String(lat), lon: String(lon), elevation: String(point.elevation.value), timezone: resort.timezone, resortId: resort.id, pointId: point.id })
+    : `/api/forecast/${point.id}`
+  const data = await siteWeather<Omit<ForecastWithReport, 'report'>>(path, signal, 20000)
+  return { ...data, report: dailyReport(data, resort) }
 }
 
 export function forecastBatch(data: { error?: boolean; elevation: number; latitude: number; longitude: number }, resort: Resort, point: QueryPoint, requested: string, fetched: string, days = 7): Forecast {

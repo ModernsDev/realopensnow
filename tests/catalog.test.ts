@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { resorts, sources, chineseAliases, searchResorts, queryBlockReason } from '../src/catalog.ts'
-import { forecast, reportBlockReason, type Forecast } from '../src/weather.ts'
+import { forecast, pageForecast, pageSource, reportBlockReason, type Forecast } from '../src/weather.ts'
 
 const manual = resorts.slice(0, 6)
 
@@ -92,33 +92,25 @@ test('missing or unverified point coordinates or elevation fail before requestin
   }
 })
 
-test('NRCS reference forecasts use each station coordinate, converted height and civil timezone; stale provenance blocks reports', async () => {
-  const original = globalThis.fetch
-  const requests: URL[] = []
-  globalThis.fetch = async (input) => {
-    const url = new URL(String(input)); requests.push(url)
-    return Response.json({ latitude: 40.5, longitude: -111.75, hourly: { time: [1794931200] }, hourly_units: { time: 'unixtime' }, elevation: Number(url.searchParams.get('elevation')), timezone: url.searchParams.get('timezone') })
+test('NRCS reference forecasts use each station coordinate, converted height and civil timezone; stale provenance blocks reports', () => {
+  const now = new Date().toISOString()
+  for (const r of resorts.slice(0, 2)) {
+    const p = r.points[3]
+    const url = new URL(pageSource(r, p))
+    const data = pageForecast({ latitude: 40.5, longitude: -111.75, hourly: { time: [1794931200] }, hourly_units: { time: 'unixtime' }, elevation: p.elevation.value!, timezone: 'America/Denver' }, r, p, now, now)
+    assert.equal(url.searchParams.get('latitude'), String(p.coordinates.value!.lat))
+    assert.equal(url.searchParams.get('longitude'), String(p.coordinates.value!.lon))
+    assert.equal(url.searchParams.get('elevation'), String(p.elevation.value))
+    assert.equal(url.searchParams.get('timezone'), 'America/Denver')
+    assert.equal(reportBlockReason(data, r), null)
+    assert.ok(reportBlockReason({ ...data, query: { ...data.query, resortId: resorts[2].id } }, r))
+    assert.ok(reportBlockReason({ ...data, query: { ...data.query, elevation: 9999 } }, r))
+    assert.ok(reportBlockReason({ ...data, query: { ...data.query, lat: 0 } }, r))
+    assert.ok(reportBlockReason({ ...data, query: { ...data.query, pointId: r.points[0].id } }, r))
+    assert.ok(reportBlockReason({ ...data, query: undefined } as unknown as Forecast, r))
   }
-  try {
-    for (const r of resorts.slice(0, 2)) {
-      const p = r.points[3]
-      const data = await forecast(r, p)
-      const url = requests.at(-1)!
-      assert.equal(url.searchParams.get('latitude'), String(p.coordinates.value!.lat))
-      assert.equal(url.searchParams.get('longitude'), String(p.coordinates.value!.lon))
-      assert.equal(url.searchParams.get('elevation'), String(p.elevation.value))
-      assert.equal(url.searchParams.get('timezone'), 'America/Denver')
-      assert.equal(reportBlockReason(data, r), null)
-      assert.ok(reportBlockReason({ ...data, query: { ...data.query, resortId: resorts[2].id } }, r))
-      assert.ok(reportBlockReason({ ...data, query: { ...data.query, elevation: 9999 } }, r))
-      assert.ok(reportBlockReason({ ...data, query: { ...data.query, lat: 0 } }, r))
-      assert.ok(reportBlockReason({ ...data, query: { ...data.query, pointId: r.points[0].id } }, r))
-      assert.ok(reportBlockReason({ ...data, query: undefined } as unknown as Forecast, r))
-    }
-    assert.equal(requests.length, 2)
-    assert.equal(resorts[0].points[3].elevation.value, 2667)
-    assert.equal(resorts[1].points[3].elevation.value, 2795)
-  } finally { globalThis.fetch = original }
+  assert.equal(resorts[0].points[3].elevation.value, 2667)
+  assert.equal(resorts[1].points[3].elevation.value, 2795)
 })
 
 test('mapped North American records have unique IDs, usable points and traceable terrain', () => {

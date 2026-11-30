@@ -13,10 +13,8 @@ use tokio_postgres::{Config, Error, Row, config::SslMode, error::SqlState, types
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 use crate::{
-    accuracy::Snapshot,
     io::{Store, WriteState},
     refresh::{Commit, PayloadWrite, PointRow},
-    snapshot::SnapshotContent,
 };
 
 const TIMEOUT: Duration = Duration::from_secs(3);
@@ -307,41 +305,5 @@ impl Store for Db {
             "SELECT version,config,state,NULL::text AS series,built_date,true AS built,payload FROM snow.points JOIN snow.tracked USING(point) WHERE point=$1 AND payload IS NOT NULL",
             &[&point],
         ).await?.map(|r| Ok((point_row(&r)?, serde_json::from_str(r.try_get("payload")?)?))).transpose()
-    }
-
-    async fn history(&self, point: &str, before: Option<i64>) -> Result<Vec<(i64, Value)>> {
-        self.connection().await?.query(
-            "SELECT id,payload FROM snow.snapshots WHERE point=$1 AND ($2::bigint IS NULL OR (fetched_at,id) < (SELECT fetched_at,id FROM snow.snapshots WHERE point=$1 AND id=$2)) ORDER BY fetched_at DESC,id DESC LIMIT 11",
-            &[&point, &before],
-        ).await?.into_iter().map(|r| Ok((r.try_get(0)?, serde_json::from_str(r.try_get(1)?)?))).collect()
-    }
-
-    async fn save_snapshot(&self, point: &str, content: &SnapshotContent) -> Result<i64> {
-        Ok(self
-            .connection()
-            .await?
-            .query_one(
-                &format!("{INSERT_SNAPSHOT} RETURNING id"),
-                &[
-                    &point,
-                    &content.fetched_at_ms,
-                    &None::<i64>,
-                    &content.payload.to_string(),
-                    &content.hourly_snow.as_ref().map(Value::to_string),
-                ],
-            )
-            .await?
-            .try_get(0)?)
-    }
-
-    async fn accuracy(&self, point: &str, now_ms: i64) -> Result<Vec<Snapshot>> {
-        self.connection().await?.query(
-            "WITH ranked AS (SELECT id,ROW_NUMBER() OVER (PARTITION BY fetched_at / 21600000 ORDER BY fetched_at DESC,id DESC) AS rank FROM snow.snapshots WHERE point=$1 AND fetched_at >= $2 AND hourly_snow IS NOT NULL) SELECT id,point,fetched_at,payload,hourly_snow FROM ranked JOIN snow.snapshots USING(id) WHERE rank=1 ORDER BY fetched_at DESC,id DESC",
-            &[&point, &(now_ms - 38 * 86_400_000)],
-        ).await?.into_iter().map(|r| {
-            let mut payload: Value = serde_json::from_str(r.try_get("payload")?)?;
-            let query = payload.get_mut("query").context("snapshot missing query")?.take();
-            Ok(Snapshot { id: r.try_get("id")?, point: r.try_get("point")?, fetched_at: r.try_get("fetched_at")?, query, hourly_snow: Some(serde_json::from_str(r.try_get("hourly_snow")?)?) })
-        }).collect()
     }
 }

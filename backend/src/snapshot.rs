@@ -1,28 +1,29 @@
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use jiff::Timestamp;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::accuracy::hourly_snow;
-use crate::aggregate::{forecast_batch, forecast_source};
+use crate::aggregate::forecast_batch;
 use crate::catalog::{Point, Resort, catalog};
-use crate::models::snapshot_units;
-use crate::time::{in_zone, request_zone};
+use crate::models::{MODELS, snapshot_units};
 
-pub struct SnapshotRequest {
-    pub source: String,
-    pub zone: String,
-    pub redirect: &'static str,
+const QUANTITY: &str = "new_snow_depth";
+
+fn nonnegative(value: &Value) -> Option<f64> {
+    value.as_f64().filter(|n| n.is_finite() && *n >= 0.0)
 }
 
-pub fn snapshot_request(resort: &Resort, point: &Point, now_ms: i64) -> Result<SnapshotRequest> {
-    let zone = request_zone(&resort.timezone, now_ms)?;
-    let source = forecast_source(point.lat, point.lon, point.elevation, &zone, 7, 1);
-    Ok(SnapshotRequest {
-        source,
-        zone,
-        redirect: "manual",
-    })
+pub fn hourly_snow(data: &Value) -> Value {
+    let time = data["hourly"]["time"]
+        .as_array()
+        .expect("validated hourly time");
+    let values = MODELS.map(|id| {
+        let key = format!("snowfall_{id}");
+        let column = data["hourly"][&key].as_array()?;
+        (data["hourly_units"][&key] == "cm" && column.len() == time.len())
+            .then(|| column.iter().map(nonnegative).collect::<Vec<_>>())
+    });
+    json!({"quantity": QUANTITY, "unit": "cm", "firstEnd": time.first().and_then(Value::as_f64).map(|t| t * 1000.0), "values": values})
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -48,23 +49,4 @@ pub fn snapshot(
         payload,
         hourly_snow,
     })
-}
-
-pub fn manual_snapshot(
-    request: &SnapshotRequest,
-    status: u16,
-    data: Value,
-    resort: &Resort,
-    point: &Point,
-    requested: &str,
-    fetched: &str,
-) -> Result<SnapshotContent> {
-    ensure!((200..300).contains(&status), "Open-Meteo HTTP {status}");
-    snapshot(
-        &in_zone(data, &request.zone, &resort.timezone),
-        resort,
-        point,
-        requested,
-        fetched,
-    )
 }

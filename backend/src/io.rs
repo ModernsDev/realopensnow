@@ -1,8 +1,4 @@
-use crate::{
-    accuracy::Snapshot,
-    refresh::{Commit, PointRow},
-    snapshot::SnapshotContent,
-};
+use crate::refresh::{Commit, PointRow};
 use anyhow::Result;
 use serde_json::Value;
 use std::{
@@ -38,21 +34,6 @@ pub trait Store: Send + Sync + 'static {
         &self,
         point: &str,
     ) -> impl Future<Output = Result<Option<(PointRow, Value)>>> + Send;
-    fn history(
-        &self,
-        point: &str,
-        before: Option<i64>,
-    ) -> impl Future<Output = Result<Vec<(i64, Value)>>> + Send;
-    fn save_snapshot(
-        &self,
-        point: &str,
-        content: &SnapshotContent,
-    ) -> impl Future<Output = Result<i64>> + Send;
-    fn accuracy(
-        &self,
-        point: &str,
-        now_ms: i64,
-    ) -> impl Future<Output = Result<Vec<Snapshot>>> + Send;
 }
 
 pub struct Get {

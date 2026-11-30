@@ -1,4 +1,3 @@
-pub mod accuracy;
 pub mod aggregate;
 pub mod catalog;
 pub mod db;

@@ -12,14 +12,12 @@ use axum::{
 use serde_json::{Value, json};
 
 use crate::{
-    accuracy::{parse_reports, reports_url, summarize_accuracy},
     aggregate::{PageQuery, number_string, page_forecast_for, page_source_for},
     catalog::catalog,
     demand::{Demand, FetchError, REQUEST_TIMEOUT},
     io::{Get, Store, Upstream, now_ms},
     models::MODELS,
     ready::{ReadyRow, latest_forecast},
-    snapshot::{manual_snapshot, snapshot_request},
     time::{forecast_window, iso_ms, local_date, zone},
 };
 
@@ -34,10 +32,8 @@ type Shared<S, U> = Arc<Api<S, U>>;
 #[derive(Clone, Copy)]
 enum Fault {
     Custom,
-    Cursor,
     Missing,
     UnknownRoute,
-    Station,
     Method,
     Limited,
     Upstream,
@@ -64,22 +60,12 @@ impl Fault {
                 "自定义地点参数无效。",
                 "Invalid custom location parameters.",
             ),
-            Self::Cursor => (
-                S::BAD_REQUEST,
-                "无效的历史游标。",
-                "Invalid history cursor.",
-            ),
             Self::Missing => (
                 S::NOT_FOUND,
                 "查询点不存在，请重新选择。",
                 "This query point does not exist. Please choose another.",
             ),
             Self::UnknownRoute => (S::NOT_FOUND, "未找到。", "Not found"),
-            Self::Station => (
-                S::NOT_FOUND,
-                "此查询点没有同址直接新雪观测。",
-                "This point has no co-located new snow observations.",
-            ),
             Self::Method => (
                 S::METHOD_NOT_ALLOWED,
                 "不支持此请求方法。",
@@ -164,14 +150,6 @@ fn app<S: Store, U: Upstream>(
         .route(
             "/api/regions/north-america",
             get(regions::<S, U>).head(method),
-        )
-        .route(
-            "/api/forecast-snapshots/{point}",
-            get(history::<S, U>).post(capture::<S, U>).head(method),
-        )
-        .route(
-            "/api/forecast-accuracy/{point}",
-            get(accuracy::<S, U>).head(method),
         )
         .method_not_allowed_fallback(method)
         .fallback(missing)
@@ -430,97 +408,6 @@ async fn regions<S: Store, U: Upstream>(
         )
         .await?;
     Ok(Json(value))
-}
-
-async fn history<S: Store, U: Upstream>(
-    State(api): State<Shared<S, U>>,
-    Path(point): Path<String>,
-    Query(params): Query<Vec<(String, String)>>,
-) -> Result<Json<Value>, Fault> {
-    catalog().point(&point).ok_or(Fault::Missing)?;
-    let before = params
-        .iter()
-        .find(|(k, _)| k == "before")
-        .map(|(_, v)| {
-            v.bytes()
-                .all(|b| b.is_ascii_digit())
-                .then(|| v.parse::<i64>().ok())
-                .flatten()
-                .filter(|n| (1..=9_007_199_254_740_991).contains(n))
-                .ok_or(Fault::Cursor)
-        })
-        .transpose()?;
-    let mut rows = api
-        .store
-        .history(&point, before)
-        .await
-        .map_err(|_| Fault::Database)?;
-    let next = (rows.len() > 10).then(|| rows[9].0);
-    rows.truncate(10);
-    let snapshots = rows
-        .into_iter()
-        .map(|(id, data)| json!({"id":id,"data":data}))
-        .collect::<Vec<_>>();
-    Ok(Json(json!({"snapshots":snapshots,"next":next})))
-}
-
-async fn capture<S: Store, U: Upstream>(
-    State(api): State<Shared<S, U>>,
-    Path(id): Path<String>,
-) -> Result<(StatusCode, Json<Value>), Fault> {
-    let (resort, point) = catalog().point(&id).ok_or(Fault::Missing)?;
-    let now = (api.now)();
-    let spec = snapshot_request(resort, point, now).map_err(|_| Fault::Upstream)?;
-    let hours = sample_hours(now, &resort.timezone, 1, 8)?;
-    let reply = api
-        .demand
-        .uncached(Get::new("snapshot", &spec.source, MODELS.len(), hours, 20))
-        .await?;
-    let requested = iso_ms(now).map_err(|_| Fault::Upstream)?;
-    let fetched = iso_ms((api.now)()).map_err(|_| Fault::Upstream)?;
-    let content = manual_snapshot(
-        &spec,
-        reply.status,
-        serde_json::from_slice(&reply.body).map_err(|_| Fault::Upstream)?,
-        resort,
-        point,
-        &requested,
-        &fetched,
-    )
-    .map_err(|_| Fault::Upstream)?;
-    let id = api
-        .store
-        .save_snapshot(&id, &content)
-        .await
-        .map_err(|_| Fault::Database)?;
-    Ok((
-        StatusCode::CREATED,
-        Json(json!({"id":id,"data":content.payload})),
-    ))
-}
-
-async fn accuracy<S: Store, U: Upstream>(
-    State(api): State<Shared<S, U>>,
-    Path(id): Path<String>,
-) -> Result<Json<Value>, Fault> {
-    if id != catalog().waterbury {
-        return Err(Fault::Station);
-    }
-    let now = (api.now)();
-    let rows = api
-        .store
-        .accuracy(&id, now)
-        .await
-        .map_err(|_| Fault::Database)?;
-    let reply = api
-        .demand
-        .uncached(Get::new("cocorahs", reports_url(35), 0, 0, 8))
-        .await?;
-    let reports = parse_reports(reply.status, &reply.body).map_err(|_| Fault::Upstream)?;
-    Ok(Json(
-        summarize_accuracy(&rows.iter().collect::<Vec<_>>(), &reports, now)
-            .map_err(|_| Fault::Database)?,
-    ))
 }
 
 #[cfg(test)]

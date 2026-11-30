@@ -12,12 +12,7 @@ function api(request, env, ctx, url) {
   const [, , route, point] = url.pathname.split('/')
   if (!points.has(point) || url.pathname !== `/api/${route}/${point}`) return new Response(null, { status: 404 })
   if (get && route === 'forecast') return forward([], point)
-  if (get && route === 'forecast-accuracy') return forward()
-  if (route !== 'forecast-snapshots') return new Response(null, { status: 404 })
-  if (get) return forward(['before'])
-  if (request.method !== 'POST') return new Response(null, { status: 405 })
-  if (request.headers.get('origin') !== url.origin) return new Response(null, { status: 403 })
-  return forward(['before'])
+  return new Response(null, { status: 404 })
 }
 
 export default {

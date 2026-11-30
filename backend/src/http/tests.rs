@@ -1,12 +1,8 @@
 use super::*;
-#[path = "../../tests/common/mod.rs"]
-mod parity;
 use crate::{
-    accuracy::Snapshot,
     io::{Reply, WriteState},
     models::point_config,
     refresh::{Commit, PointRow},
-    snapshot::SnapshotContent,
 };
 use anyhow::{Result, bail};
 use axum::{
@@ -40,10 +36,8 @@ fn clock() -> i64 {
 #[derive(Default)]
 struct Memory {
     row: Mutex<Option<(PointRow, Value)>>,
-    history: Mutex<Vec<(String, SnapshotContent)>>,
     fail: AtomicBool,
     hang: AtomicBool,
-    cursors: Mutex<Vec<Option<i64>>>,
 }
 
 impl Store for Memory {
@@ -71,40 +65,6 @@ impl Store for Memory {
         }
         Ok(self.row.lock().unwrap().clone())
     }
-    async fn history(&self, point: &str, before: Option<i64>) -> Result<Vec<(i64, Value)>> {
-        self.cursors.lock().unwrap().push(before);
-        Ok(self
-            .history
-            .lock()
-            .unwrap()
-            .iter()
-            .enumerate()
-            .rev()
-            .filter_map(|(index, (id, data))| {
-                let key = index as i64 + 1;
-                (id == point && before.is_none_or(|cursor| key < cursor))
-                    .then(|| (key, data.payload.clone()))
-            })
-            .take(11)
-            .collect())
-    }
-    async fn save_snapshot(&self, point: &str, content: &SnapshotContent) -> Result<i64> {
-        if self.fail.load(Ordering::Relaxed) {
-            bail!("write unavailable")
-        }
-        let mut rows = self.history.lock().unwrap();
-        rows.push((point.to_owned(), content.clone()));
-        Ok(rows.len() as i64)
-    }
-    async fn accuracy(&self, point: &str, now: i64) -> Result<Vec<Snapshot>> {
-        let rows: Vec<Snapshot> = serde_json::from_slice(&recorded("waterbury-snapshots.json"))?;
-        let ids: Vec<_> = crate::accuracy::select_snapshots(&rows, point, now)
-            .iter()
-            .map(|s| s.id)
-            .collect();
-        let mut by_id: HashMap<_, _> = rows.into_iter().map(|s| (s.id, s)).collect();
-        Ok(ids.iter().map(|id| by_id.remove(id).unwrap()).collect())
-    }
 }
 
 #[derive(Default)]
@@ -122,10 +82,8 @@ impl Upstream for Source {
         let body = match request.kind {
             "page" => recorded("page-alta-top.json"),
             "custom" => recorded("page-custom-nl.json"),
-            "snapshot" => recorded("page-stowe-waterbury-vt-ws-19.json"),
             "regions" => recorded("regions.json"),
             "location" => recorded("location-nl.json"),
-            "cocorahs" => recorded("cocorahs.json"),
             other => panic!("unexpected upstream {other}"),
         };
         self.calls.lock().unwrap().push(request);
@@ -352,79 +310,6 @@ async fn regional_and_location_responses_match_recordings_and_sources() {
 }
 
 #[tokio::test]
-async fn manual_snapshots_do_not_coalesce_and_history_uses_the_tenth_row() {
-    let (app, db, source) = setup();
-    let path = "/api/forecast-snapshots/stowe-waterbury-vt-ws-19";
-    let (one, two) = tokio::join!(
-        send(&app, Method::POST, path, "en"),
-        send(&app, Method::POST, path, "en")
-    );
-    for (status, body) in [&one, &two] {
-        assert_eq!(*status, StatusCode::CREATED);
-        assert!(body["id"].as_i64().is_some());
-        assert_eq!(body["data"]["dates"].as_array().unwrap().len(), 7);
-        assert_eq!(body["data"]["units"]["snowfall_sum"], "cm");
-        assert_eq!(body["data"]["issuedAt"], Value::Null);
-    }
-    assert_ne!(one.1["id"], two.1["id"]);
-    {
-        let mut rows = db.history.lock().unwrap();
-        assert!(
-            rows.iter()
-                .all(|(_, content)| content.hourly_snow.is_some())
-        );
-        for id in 3..=12 {
-            let mut content = rows[0].1.clone();
-            content.payload = json!({"ordinal":id});
-            rows.push(("stowe-waterbury-vt-ws-19".into(), content));
-        }
-    }
-    let first = read(&app, path).await;
-    assert_eq!(first["next"], 3);
-    assert_eq!(first["snapshots"].as_array().unwrap().len(), 10);
-    assert_eq!(
-        first["snapshots"][0],
-        json!({"id":12,"data":{"ordinal":12}})
-    );
-    let second = read(&app, &format!("{path}?before=3")).await;
-    assert_eq!(second["next"], Value::Null);
-    assert_eq!(second["snapshots"].as_array().unwrap().len(), 2);
-    for cursor in ["", "0", "-1", "3.5", "1e1", "9007199254740992"] {
-        assert_eq!(
-            send(&app, Method::GET, &format!("{path}?before={cursor}"), "en").await,
-            (
-                StatusCode::BAD_REQUEST,
-                json!({"error":"Invalid history cursor."})
-            )
-        );
-    }
-    assert_eq!(*db.cursors.lock().unwrap(), vec![None, Some(3)]);
-    let calls = source.calls.lock().unwrap();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[0].hours, 9 * 24);
-    assert!(calls[0].url.contains("forecast_days=8&past_days=1"));
-}
-
-#[tokio::test]
-async fn accuracy_only_uses_waterbury_and_the_35_report_source() {
-    let (app, _, source) = setup();
-    assert_eq!(
-        send(&app, Method::GET, "/api/forecast-accuracy/alta-top", "en").await,
-        (
-            StatusCode::NOT_FOUND,
-            json!({"error":"This point has no co-located new snow observations."})
-        )
-    );
-    let actual = read(&app, "/api/forecast-accuracy/stowe-waterbury-vt-ws-19").await;
-    let expected = parity::fixture("expected/accuracy.json");
-    parity::assert_json(&actual, &expected["recorded"]["summary"]);
-    let calls = source.calls.lock().unwrap();
-    assert_eq!(calls.len(), 1);
-    assert_eq!(calls[0].url, reports_url(35));
-    assert_eq!(calls[0].timeout, Duration::from_secs(8));
-}
-
-#[tokio::test]
 async fn bad_upstream_responses_are_localized_and_suppressed() {
     let (app, db, source) = setup();
     let path = "/api/forecast/alta-top";
@@ -450,7 +335,6 @@ async fn bad_upstream_responses_are_localized_and_suppressed() {
         CUSTOM,
         "/api/location?lat=0&lon=0",
         "/api/regions/north-america",
-        "/api/forecast-accuracy/stowe-waterbury-vt-ws-19",
     ] {
         assert_eq!(
             send(&app, Method::GET, path, "en").await,
@@ -468,15 +352,8 @@ async fn bad_upstream_responses_are_localized_and_suppressed() {
             json!({"error":"The weather database is unavailable. Please try again later."})
         )
     );
-    source.invalid.store(false, Ordering::Relaxed);
     assert_eq!(
-        send(
-            &app,
-            Method::POST,
-            "/api/forecast-snapshots/stowe-waterbury-vt-ws-19",
-            "zh"
-        )
-        .await,
+        send(&app, Method::GET, path, "zh").await,
         (
             StatusCode::SERVICE_UNAVAILABLE,
             json!({"error":"天气数据库暂不可用，请稍后重试。"})

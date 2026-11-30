@@ -1,5 +1,5 @@
 use super::*;
-use crate::{accuracy::Snapshot, refresh::PointRow, snapshot::SnapshotContent};
+use crate::refresh::PointRow;
 use serde_json::json;
 use std::{
     collections::VecDeque,
@@ -74,15 +74,6 @@ impl Store for Memory {
         Ok(rows.outcomes.pop_front().unwrap_or(WriteState::Committed))
     }
     async fn tracked_forecast(&self, _: &str) -> Result<Option<(PointRow, Value)>> {
-        unreachable!()
-    }
-    async fn history(&self, _: &str, _: Option<i64>) -> Result<Vec<(i64, Value)>> {
-        unreachable!()
-    }
-    async fn save_snapshot(&self, _: &str, _: &SnapshotContent) -> Result<i64> {
-        unreachable!()
-    }
-    async fn accuracy(&self, _: &str, _: i64) -> Result<Vec<Snapshot>> {
         unreachable!()
     }
 }

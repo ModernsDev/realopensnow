@@ -14,8 +14,6 @@ hook.deregister()
 
 const origin = 'https://snow.example'
 const point = '/api/forecast/alta-base'
-const history = '/api/forecast-snapshots/alta-base'
-const accuracy = '/api/forecast-accuracy/alta-base'
 const regions = '/api/regions/north-america'
 const now = Date.parse('2026-11-28T05:30:00Z')
 const forecast = { fetched: new Date(now).toISOString(), dates: ['2026-11-27'], timezone: 'America/Denver' }
@@ -53,9 +51,6 @@ async function checkError(response: Response, status: number, error: string) {
 
 for (const [method, path, query, status] of [
   ['GET', point, '', 200],
-  ['GET', history, 'before=42', 200],
-  ['POST', history, 'before=42', 201],
-  ['GET', accuracy, '', 404],
   ['GET', '/api/forecast', 'lat=45&lon=-72&elevation=314&timezone=America%2FDenver&resortId=alta&pointId=alta-base', 422],
   ['GET', '/api/location', 'lat=45&lon=-72', 200],
   ['GET', regions, '', 503],
@@ -65,7 +60,7 @@ for (const [method, path, query, status] of [
   const type = 'application/json; charset=utf-8'
   upstream.mock.mockImplementation(async () => new Response(raw, { status, headers: { 'content-type': type, 'set-cookie': 'private=1', 'cache-control': 'public' } }))
   const timeout = t.mock.method(AbortSignal, 'timeout')
-  const extra = ['lat=3', 'lon=4', 'before=7', 'elevation=9', 'timezone=UTC', 'resortId=x', 'pointId=x'].filter(p => !query.includes(p.split('=')[0] + '='))
+  const extra = ['lat=3', 'lon=4', 'elevation=9', 'timezone=UTC', 'resortId=x', 'pointId=x'].filter(p => !query.includes(p.split('=')[0] + '='))
   const response = await request(path + '?' + [query, ...extra, 'debug=1'].filter(Boolean).join('&'), method, {
     cookie: 'private=1', authorization: 'Bearer private', 'cf-access-client-secret': 'forged', 'accept-language': 'en-US,en;q=0.9',
   })
@@ -84,10 +79,11 @@ for (const [method, path, query, status] of [
   assert.deepEqual(Object.fromEntries(new Headers(init.headers)), { 'accept-language': 'en-US,en;q=0.9', 'cf-access-client-id': 'client', 'cf-access-client-secret': 'secret' })
 })
 
-test('point validation and POST origin checks precede backend access', async t => {
+test('unknown points and removed routes never reach the backend', async t => {
   const { env, upstream, request } = setup(t)
-  assert.equal((await request(history, 'POST', { origin: 'https://other.example' })).status, 403)
-  for (const path of [point, history, accuracy]) assert.equal((await request(path.replace('alta-base', 'unknown'))).status, 404)
+  assert.equal((await request('/api/forecast/unknown')).status, 404)
+  for (const method of ['GET', 'POST']) for (const route of ['forecast-snapshots', 'forecast-accuracy']) assert.equal((await request(`/api/${route}/alta-base`, method)).status, 404)
+  assert.equal((await request(point, 'POST')).status, 404)
   assert.equal(upstream.mock.callCount(), 0)
   assert.equal(env.WEATHER_LIMIT.limit.mock.callCount(), 0)
   assert.equal(env.DB.prepare.mock.callCount(), 0)

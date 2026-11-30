@@ -7,10 +7,9 @@ use realopensnow::{
     refresh::{Commit, PayloadWrite},
     snapshot::SnapshotContent,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
-const DAY: i64 = 86_400_000;
-const NOW: i64 = 20_000 * DAY;
+const NOW: i64 = 20_000 * 86_400_000;
 
 fn snapshot(point: &str, label: &str, fetched: i64) -> SnapshotContent {
     SnapshotContent {
@@ -61,6 +60,19 @@ async fn migrate(db: &Db) -> Result<()> {
     Ok(())
 }
 
+async fn snapshots(db: &Db, point: &str) -> Result<Vec<(i64, Value)>> {
+    db.connection()
+        .await?
+        .query(
+            "SELECT id,payload FROM snow.snapshots WHERE point=$1 ORDER BY fetched_at DESC,id DESC",
+            &[&point],
+        )
+        .await?
+        .into_iter()
+        .map(|r| Ok((r.try_get(0)?, serde_json::from_str(r.try_get(1)?)?)))
+        .collect()
+}
+
 async fn run(db: &Db) -> Result<()> {
     migrate(db).await?;
     ensure!(db.queue().await? == (false, vec![]), "uninitialized queue");
@@ -94,7 +106,7 @@ async fn run(db: &Db) -> Result<()> {
         (WriteState::Stale, WriteState::Committed) => ("right", 11),
         states => anyhow::bail!("expected one concurrent CAS winner: {states:?}"),
     };
-    let history = db.history(a, None).await?;
+    let history = snapshots(db, a).await?;
     ensure!(
         history.len() == 1 && history[0].1["label"] == winner,
         "stale transaction wrote a snapshot"
@@ -123,14 +135,14 @@ async fn run(db: &Db) -> Result<()> {
         l == WriteState::Committed && r == WriteState::Committed,
         "cross-point slot contention"
     );
-    let updated_history = db.history(a, None).await?;
+    let updated_history = snapshots(db, a).await?;
     ensure!(
         updated_history.len() == 2
             && updated_history[0].1["label"] == "next"
             && updated_history[0].0 > first_id,
         "first concurrent slot missing"
     );
-    let other_history = db.history(b, None).await?;
+    let other_history = snapshots(db, b).await?;
     ensure!(
         other_history.len() == 1
             && other_history[0].0 > first_id
@@ -154,7 +166,7 @@ async fn run(db: &Db) -> Result<()> {
         "clear payload"
     );
     ensure!(
-        db.history(a, None).await? == updated_history,
+        snapshots(db, a).await? == updated_history,
         "duplicate slot replaced an existing snapshot"
     );
     ensure!(
@@ -167,66 +179,6 @@ async fn run(db: &Db) -> Result<()> {
         "empty sync and untracked visibility"
     );
 
-    let p = "history";
-    let mut ids = vec![];
-    for i in 0..12 {
-        ids.push(
-            db.save_snapshot(p, &snapshot(p, &i.to_string(), NOW))
-                .await?,
-        );
-    }
-    let boundary = db
-        .save_snapshot(p, &snapshot(p, "boundary", NOW - 38 * DAY))
-        .await?;
-    let older = db
-        .save_snapshot(p, &snapshot(p, "older", NOW - 38 * DAY - 1))
-        .await?;
-    let no_hourly = SnapshotContent {
-        hourly_snow: None,
-        ..snapshot(p, "no-hourly", NOW + 1)
-    };
-    let latest = db.save_snapshot(p, &no_hourly).await?;
-    ensure!(
-        ids[0] > other_history[0].0.max(updated_history[0].0)
-            && ids.windows(2).all(|v| v[1] > v[0])
-            && latest > older
-            && older > boundary,
-        "sequence id order"
-    );
-    let first_page: Vec<_> = db
-        .history(p, None)
-        .await?
-        .iter()
-        .map(|(id, _)| *id)
-        .collect();
-    let expected: Vec<_> = std::iter::once(latest)
-        .chain(ids.iter().rev().take(10).copied())
-        .collect();
-    ensure!(first_page == expected, "first page plus lookahead");
-    let second_page: Vec<_> = db
-        .history(p, Some(first_page[9]))
-        .await?
-        .iter()
-        .map(|(id, _)| *id)
-        .collect();
-    ensure!(
-        second_page == [ids[2], ids[1], ids[0], boundary, older],
-        "pagination lost a tied or older row"
-    );
-    ensure!(
-        db.history(p, Some(first_id)).await?.is_empty(),
-        "cross-point cursor"
-    );
-    let accuracy = db.accuracy(p, NOW).await?;
-    ensure!(
-        accuracy.iter().map(|s| s.id).collect::<Vec<_>>() == [ids[11], boundary],
-        "accuracy ranking, cutoff, or null filtering"
-    );
-    ensure!(
-        accuracy[0].query["pointId"] == p
-            && accuracy[0].hourly_snow.as_ref().unwrap()["label"] == "11",
-        "accuracy row"
-    );
     Ok(())
 }
 

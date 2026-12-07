@@ -29,7 +29,9 @@ type Reading = { cm: number; observedAt: number; trace?: true }
 type Measure = { value: number; observedAt: number }
 type Readings = { newSnow: Reading | null; depth: Reading | null; tempC: Measure | null; windKmh: Measure | null }
 export type DayTemp = { min: number; max: number }
-export type Observed = Readings & { daily: Record<string, number>; temps: Record<string, DayTemp> }
+export type DayWind = { kmh: number; from: string }
+export type Observed = Readings & { daily: Record<string, number>; temps: Record<string, DayTemp>; winds: Record<string, DayWind> }
+const compass = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
 type AwdbSeries = {
   stationElement: { elementCode: string; ordinal: number; durationName: string; storedUnitCode: string; derivedData: boolean }
   values: { date: string; value: number | null; qcFlag: string }[]
@@ -136,6 +138,18 @@ export function amedasTemps(payload: Record<string, { maxTemp?: AmedasValue; min
   return temps
 }
 
+export function amedasWinds(payload: Record<string, { gust?: AmedasValue; gustDirection?: AmedasValue }>): Record<string, DayWind> {
+  const winds: Record<string, DayWind> = {}
+  for (const [key, row] of Object.entries(payload)) {
+    const midnight = /^(\d{4})(\d\d)(\d\d)000000$/.exec(key)
+    const [gust, gustFlag] = row.gust ?? []
+    const [direction, directionFlag] = row.gustDirection ?? []
+    if (midnight && gustFlag === 0 && directionFlag === 0 && typeof gust === 'number' && typeof direction === 'number' && direction >= 1 && direction <= 16)
+      winds[previousDate(`${midnight[1]}-${midnight[2]}-${midnight[3]}`)] = { kmh: gust * 3.6, from: compass[direction % 16] }
+  }
+  return winds
+}
+
 export function amedasDaily(payload: Record<string, { snow24h?: [number | null, number] }>): Record<string, number> {
   const daily: Record<string, number> = {}
   for (const [key, row] of Object.entries(payload)) {
@@ -193,12 +207,12 @@ async function response(url: string, signal: AbortSignal) {
 
 export async function getObservations(station: Station, signal: AbortSignal, now = Date.now()): Promise<Observed> {
   const payload = await (await response(station.path, AbortSignal.any([signal, AbortSignal.timeout(10000)]))).json()
-  if (station.triplet) return { ...awdbReadings(payload, station.triplet, now), daily: awdbDaily(payload, station.triplet, station.timezone!, now), temps: awdbTemps(payload, station.triplet, station.timezone!, now) }
+  if (station.triplet) return { ...awdbReadings(payload, station.triplet, now), daily: awdbDaily(payload, station.triplet, station.timezone!, now), temps: awdbTemps(payload, station.triplet, station.timezone!, now), winds: {} }
   if (!Array.isArray(payload) || payload.length !== 1) throw new Error(t('观测数据格式异常', 'Observations returned an unexpected format'))
   const [stored] = payload
-  if (station.provider === 'amedas') return { ...amedasReadings(stored, now), daily: amedasDaily(stored), temps: amedasTemps(stored) }
+  if (station.provider === 'amedas') return { ...amedasReadings(stored, now), daily: amedasDaily(stored), temps: amedasTemps(stored), winds: amedasWinds(stored) }
   if (!Array.isArray(stored)) throw new Error(t('CoCoRaHS 返回格式异常', 'CoCoRaHS returned an unexpected format'))
-  return { ...cocorahsReadings(stored[0] ?? null, now), daily: cocorahsDaily(stored, now), temps: {} }
+  return { ...cocorahsReadings(stored[0] ?? null, now), daily: cocorahsDaily(stored, now), temps: {}, winds: {} }
 }
 
 export type ObservationResult = { readings: Observed } | { error: string }

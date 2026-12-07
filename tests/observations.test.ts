@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { amedasDaily, amedasReadings, amedasTemps, awdbDaily, awdbReadings, awdbTemps, cocorahsDaily, cocorahsReadings, expiredObservation, getObservations, observationStations } from '../src/observations.ts'
+import { amedasDaily, amedasReadings, amedasTemps, amedasWinds, awdbDaily, awdbReadings, awdbTemps, cocorahsDaily, cocorahsReadings, expiredObservation, getObservations, observationStations } from '../src/observations.ts'
 
 test('AMeDAS distinguishes valid zero and unavailable measurements at the latest completed hour', () => {
   const readings = amedasReadings({
@@ -125,4 +125,14 @@ test('AMeDAS daily temperatures come from the 00:00 JST record of the next day',
     '20261207001000': { maxTemp: [0.3, 0], minTemp: [0.2, 0] },
     '20261208000000': { maxTemp: [1.9, 1], minTemp: [-2.4, 0] },
   }), { '2026-12-06': { min: -5.7, max: 2.4 } })
+})
+
+test('AMeDAS daily max gust and its 16-point direction come from the 00:00 JST record', () => {
+  assert.deepEqual(amedasWinds({
+    '20261202000000': { gust: [19.9, 0], gustDirection: [12, 0] },
+    '20261203000000': { gust: [13.3, 0], gustDirection: [16, 0] },
+    '20261203001000': { gust: [1, 0], gustDirection: [4, 0] },
+    '20261204000000': { gust: [11.2, 0], gustDirection: [0, 0] },
+    '20261205000000': { gust: [11.4, 1], gustDirection: [15, 0] },
+  }), { '2026-12-01': { kmh: 71.64, from: 'W' }, '2026-12-02': { kmh: 47.88, from: 'N' } })
 })

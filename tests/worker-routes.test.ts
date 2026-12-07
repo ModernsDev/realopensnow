@@ -178,34 +178,15 @@ test('tracked points require the bearer secret and expand distinct catalog favor
   assert.deepEqual(env.DB.prepare.mock.calls[0].arguments, ['SELECT DISTINCT resort_id FROM user_favorites'])
 })
 
-test('cron stores AWDB stations and the observation route serves the cached series', async t => {
-  const { env, request, upstream, db } = setup(t)
-  const alta = { stationTriplet: '1308:UT:SNTL', data: [{ values: [] }] }
-  upstream.mock.mockImplementation(async () => Response.json([alta, { stationTriplet: '999:UT:SNTL', data: [] }]))
-  const bound: unknown[][] = []
-  const batch = t.mock.fn(async (_statements: unknown[]) => [])
-  Object.assign(env.DB, { batch })
-  env.DB.prepare.mock.mockImplementation((_sql: string) => ({ ...db, bind: (...args: unknown[]) => (bound.push(args), db) }))
-  let work: Promise<void> | undefined
-  await worker.scheduled({ scheduledTime: now }, env, { waitUntil: (promise: Promise<void>) => { work = promise } })
-  await work
-  const url = new URL(String(upstream.mock.calls[0].arguments[0]))
-  assert.equal(url.searchParams.get('stationTriplets'), '1308:UT:SNTL,766:UT:SNTL')
-  assert.equal(url.searchParams.get('beginDate'), '2026-11-25')
-  assert.equal(url.searchParams.get('elements'), 'SNWD,TOBS,WSPDV')
-  assert.equal(batch.mock.calls[0].arguments[0].length, 1)
-  assert.deepEqual(bound, [['1308:UT:SNTL', JSON.stringify(alta), now]])
-
-  upstream.mock.mockImplementation(async () => new Response(null, { status: 504 }))
-  await assert.rejects(worker.scheduled({ scheduledTime: now }, env, { waitUntil: (promise: Promise<void>) => { work = promise } }).then(() => work), /AWDB HTTP 504/)
-  assert.equal(batch.mock.callCount(), 1)
-
-  db.first.mock.mockImplementation(() => ({ payload: JSON.stringify(alta) }))
-  const cached = await request('/api/observations/alta')
-  assert.equal(cached.status, 200)
-  assert.deepEqual(await cached.json(), [alta])
-  db.first.mock.mockImplementation(() => null)
-  assert.equal((await request('/api/observations/snowbird')).status, 503)
+test('SNOTEL observation routes forward to the backend', async t => {
+  const { request, upstream } = setup(t)
+  const alta = [{ stationTriplet: '1308:UT:SNTL', data: [] }]
+  upstream.mock.mockImplementation(async () => Response.json(alta))
+  const response = await request('/api/observations/alta')
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), alta)
+  assert.equal(String(upstream.mock.calls[0].arguments[0]), 'https://backend.example/api/observations/alta')
   assert.equal((await request('/api/observations/niseko')).status, 404)
-  assert.equal((await request('/api/observations/alta', 'POST')).status, 405)
+  assert.equal((await request('/api/observations/alta', 'POST')).status, 404)
+  assert.equal(upstream.mock.callCount(), 1)
 })

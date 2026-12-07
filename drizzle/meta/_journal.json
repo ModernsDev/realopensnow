@@ -71,6 +71,13 @@
       "when": 1796641200000,
       "tag": "0009_station_observations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796688000000,
+      "tag": "0010_drop_station_observations",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,7 @@ use crate::{
     io::{Get, Store, Upstream, now_ms},
     models::MODELS,
     ready::{ReadyRow, latest_forecast},
+    stations::station,
     time::{forecast_window, iso_ms, local_date, zone},
 };
 
@@ -39,6 +40,7 @@ enum Fault {
     Upstream,
     Database,
     Deadline,
+    NoObservations,
 }
 
 impl From<FetchError> for Fault {
@@ -85,6 +87,11 @@ impl Fault {
                 S::SERVICE_UNAVAILABLE,
                 "天气数据库暂不可用，请稍后重试。",
                 "The weather database is unavailable. Please try again later.",
+            ),
+            Self::NoObservations => (
+                S::SERVICE_UNAVAILABLE,
+                "测站数据尚未就绪，请稍后重试。",
+                "Station observations are not available yet. Please try again later.",
             ),
             Self::Deadline => (
                 S::GATEWAY_TIMEOUT,
@@ -150,6 +157,10 @@ fn app<S: Store, U: Upstream>(
         .route(
             "/api/regions/north-america",
             get(regions::<S, U>).head(method),
+        )
+        .route(
+            "/api/observations/{resort}",
+            get(observations::<S, U>).head(method),
         )
         .method_not_allowed_fallback(method)
         .fallback(missing)
@@ -282,6 +293,24 @@ async fn forecast<S: Store, U: Upstream>(
         )
         .await?,
     ))
+}
+
+async fn observations<S: Store, U: Upstream>(
+    State(api): State<Shared<S, U>>,
+    Path(resort): Path<String>,
+) -> Result<Response, Fault> {
+    let id = station(&resort).ok_or(Fault::UnknownRoute)?;
+    let payload = api
+        .store
+        .station(id)
+        .await
+        .map_err(|_| Fault::Database)?
+        .ok_or(Fault::NoObservations)?;
+    Ok((
+        [(header::CONTENT_TYPE, "application/json")],
+        format!("[{payload}]"),
+    )
+        .into_response())
 }
 
 async fn custom<S: Store, U: Upstream>(

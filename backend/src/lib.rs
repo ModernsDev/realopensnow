@@ -9,4 +9,5 @@ pub mod models;
 pub mod ready;
 pub mod refresh;
 pub mod snapshot;
+pub mod stations;
 pub mod time;

@@ -34,6 +34,12 @@ pub trait Store: Send + Sync + 'static {
         &self,
         point: &str,
     ) -> impl Future<Output = Result<Option<(PointRow, Value)>>> + Send;
+    fn save_stations(
+        &self,
+        rows: &[(String, String)],
+        now_ms: i64,
+    ) -> impl Future<Output = Result<()>> + Send;
+    fn station(&self, station: &str) -> impl Future<Output = Result<Option<String>>> + Send;
 }
 
 pub struct Get {

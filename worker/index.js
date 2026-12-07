@@ -1,6 +1,5 @@
 import { assets, points } from './generated.js'
 import { stoweObservationPath, stoweObservations } from './stowe-observations.mjs'
-import { refreshSnotel, snotelObservations, snotelStations } from './snotel-observations.mjs'
 import { auth, me } from './accounts.mjs'
 import { forwardWeather, trackedPoints } from './backend.mjs'
 
@@ -10,6 +9,7 @@ function api(request, env, ctx, url) {
   if (get && url.pathname === '/api/forecast') return forward(['lat', 'lon', 'elevation', 'timezone', 'resortId', 'pointId'])
   if (get && url.pathname === '/api/location') return forward(['lat', 'lon'])
   if (get && url.pathname === '/api/regions/north-america') return forward()
+  if (get && /^\/api\/observations\/(alta|snowbird)$/.test(url.pathname)) return forward()
   const [, , route, point] = url.pathname.split('/')
   if (!points.has(point) || url.pathname !== `/api/${route}/${point}`) return new Response(null, { status: 404 })
   if (get && route === 'forecast') return forward([], point)
@@ -23,11 +23,6 @@ export default {
     if (url.pathname === stoweObservationPath) {
       if (request.method !== 'GET') return new Response(null, { status: 405 })
       return stoweObservations()
-    }
-    const [, observations] = url.pathname.match(/^\/api\/observations\/(\w+)$/) ?? []
-    if (Object.hasOwn(snotelStations, observations ?? '')) {
-      if (request.method !== 'GET') return new Response(null, { status: 405 })
-      return snotelObservations(env, observations)
     }
     if (url.pathname.startsWith('/api/auth/')) return auth(env, url.origin).handler(request)
     if (url.pathname === '/api/me') return me(request, env, url)
@@ -43,8 +38,5 @@ export default {
         'x-content-type-options': 'nosniff',
       },
     })
-  },
-  async scheduled(controller, env, ctx) {
-    ctx.waitUntil(refreshSnotel(env, controller.scheduledTime))
   },
 }

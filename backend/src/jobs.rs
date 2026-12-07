@@ -16,6 +16,7 @@ use crate::{
     io::{Get, Reply, Store, Upstream, WriteState, now_ms},
     models::{MODELS, model_members},
     refresh::{self, Commit, Meta, Metas, Outcome, RefreshResult, Request},
+    stations,
 };
 
 #[derive(Default, Debug, Serialize)]
@@ -324,16 +325,23 @@ pub async fn refresh(
     snapshot_slots: bool,
     started_ms: i64,
 ) -> Summary {
-    run(
-        store,
-        upstream,
-        tracked_url,
-        secret,
-        snapshot_slots,
-        started_ms,
-        now_ms,
-    )
-    .await
+    let (summary, stations) = tokio::join!(
+        run(
+            store,
+            upstream,
+            tracked_url,
+            secret,
+            snapshot_slots,
+            started_ms,
+            now_ms,
+        ),
+        stations::refresh(store, upstream, started_ms)
+    );
+    match stations {
+        Ok(saved) => info!(event = "snotel_refresh", saved),
+        Err(error) => warn!(event = "snotel_refresh_failed", error = %format!("{error:#}")),
+    }
+    summary
 }
 
 #[cfg(test)]

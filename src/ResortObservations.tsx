@@ -1,26 +1,12 @@
 import { t } from './i18n'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Resort } from './catalog'
-import { expiredObservation, getObservations, observationStations } from './observations'
+import { expiredObservation, observationStations, type ObservationResult } from './observations'
 import { snow } from './weather'
 import { temp, wind, type Units } from './units'
 
-type Result = { readings: Awaited<ReturnType<typeof getObservations>> } | { error: string }
-
-export function Observations({ resort, units, now, children }: { resort: Resort; units: Units; now: number; children?: ReactNode }) {
+export function Observations({ resort, result, units, now, children }: { resort: Resort; result: ObservationResult | undefined; units: Units; now: number; children?: ReactNode }) {
   const station = observationStations[resort.id]
-  const [result, setResult] = useState<Result>()
-  useEffect(() => {
-    if (!station) return
-    const controller = new AbortController()
-    getObservations(station, controller.signal).then(readings => {
-      if (!controller.signal.aborted) setResult({ readings })
-    }).catch((error: Error) => {
-      if (!controller.signal.aborted) setResult({ error: error.name === 'TimeoutError' ? t('请求超时', 'Request timed out') : error.message })
-    })
-    return () => controller.abort()
-  }, [station])
-
   const readings = result && 'readings' in result ? result.readings : undefined
   const loading = station && !result
   const fresh = <T extends { observedAt: number }>(m: T | null | undefined) => m && !expiredObservation(m, now, station?.maxAgeHours) ? m : null

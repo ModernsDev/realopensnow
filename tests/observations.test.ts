@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { amedasReadings, awdbReadings, cocorahsReadings, expiredObservation } from '../src/observations.ts'
+import { amedasReadings, awdbDaily, awdbReadings, cocorahsReadings, expiredObservation } from '../src/observations.ts'
 
 test('AMeDAS distinguishes valid zero and unavailable measurements at the latest completed hour', () => {
   const readings = amedasReadings({
@@ -58,4 +58,16 @@ test('AWDB reports the 24-hour SNWD increase and treats changes under 2 inches a
   assert.deepEqual(newSnow([['2026-11-16 09:00', 10], ['2026-11-16 10:00', 20, 'S'], ['2026-11-17 11:00', 25]]), { cm: 38.1, observedAt: at })
   assert.equal(newSnow([['2026-11-16 07:00', 20], ['2026-11-17 11:00', 25]]), null)
   assert.equal(newSnow([['2026-11-17 10:00', 20], ['2026-11-17 11:00', 25]]), null)
+})
+
+test('AWDB daily depth gain compares the last valid reading of each local day with the day before', () => {
+  const payload = [{ stationTriplet: '1308:UT:SNTL', data: [{
+    stationElement: { elementCode: 'SNWD', ordinal: 1, durationName: 'HOURLY', storedUnitCode: 'in', derivedData: false },
+    values: [
+      ['2026-11-14 22:00', 10], ['2026-11-15 22:00', 15], ['2026-11-15 23:00', 99, 'S'],
+      ['2026-11-16 22:00', 16], ['2026-11-17 22:00', 14], ['2026-11-19 22:00', 30],
+    ].map(([date, value, qcFlag = 'V']) => ({ date, value, qcFlag })),
+  }] }]
+  assert.deepEqual(awdbDaily(payload, '1308:UT:SNTL', 'America/Denver', Date.parse('2026-11-21T00:00:00Z')),
+    { '2026-11-15': 12.7, '2026-11-16': 0, '2026-11-17': 0 })
 })

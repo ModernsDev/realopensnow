@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { amedasDaily, amedasReadings, amedasTemps, amedasWinds, awdbDaily, awdbReadings, awdbTemps, cocorahsDaily, cocorahsReadings, expiredObservation, getObservations, observationStations } from '../src/observations.ts'
+import { amedasDaily, amedasReadings, amedasTemps, amedasWinds, awdbDaily, awdbReadings, cocorahsDaily, cocorahsReadings, expiredObservation, getObservations, nwsReadings, nwsTemps, nwsWinds, observationStations, type NwsObservation } from '../src/observations.ts'
 
 test('AMeDAS distinguishes valid zero and unavailable measurements at the latest completed hour', () => {
   const readings = amedasReadings({
@@ -22,11 +22,11 @@ test('AWDB uses the direct SNWD series and the station timestamp offset', () => 
     stationElement: { elementCode, ordinal, durationName: 'HOURLY', storedUnitCode, derivedData: false },
     values: [{ date: '2026-11-17 11:00', value, qcFlag: 'V' }],
   })
-  const readings = awdbReadings([{ stationTriplet: '766:UT:SNTL', data: [series(2, 23), series(1, 10), series(1, 14, 'TOBS', 'degF'), series(1, 10, 'WSPDV', 'mph')] }],
+  const readings = awdbReadings([{ stationTriplet: '766:UT:SNTL', data: [series(2, 23), series(1, 10)] }],
     '766:UT:SNTL', Date.parse('2026-11-17T19:35:00Z'))
   const observedAt = Date.parse('2026-11-17T19:00:00Z')
 
-  assert.deepEqual(readings, { newSnow: null, depth: { cm: 25.4, observedAt }, tempC: { value: -10, observedAt }, windKmh: { value: 16.09344, observedAt } })
+  assert.deepEqual(readings, { newSnow: null, depth: { cm: 25.4, observedAt } })
   assert.equal(expiredObservation(readings.depth!, Date.parse('2026-11-17T21:59:59Z')), false)
   assert.equal(expiredObservation(readings.depth!, Date.parse('2026-11-17T22:00:00Z')), true)
 })
@@ -109,14 +109,30 @@ test('Niseko and Stowe read the stored backend payload for the latest reading an
   assert.deepEqual(fetch.mock.calls.map(call => call.arguments[0]), ['/api/observations/stowe', '/api/observations/niseko'])
 })
 
-test('AWDB daily temperatures need most of the local day and convert to Celsius', () => {
-  const hours = (date: string, from: number, to: number, f: (h: number) => number) =>
-    Array.from({ length: to - from + 1 }, (_, i) => ({ date: `${date} ${String(from + i).padStart(2, '0')}:00`, value: f(from + i), qcFlag: 'V' }))
-  const payload = [{ stationTriplet: '1308:UT:SNTL', data: [{
-    stationElement: { elementCode: 'TOBS', ordinal: 1, durationName: 'HOURLY', storedUnitCode: 'degF', derivedData: false },
-    values: [...hours('2026-11-16', 0, 23, h => h === 5 ? 14 : h === 14 ? 41 : 32), { date: '2026-11-16 23:00', value: 99, qcFlag: 'S' }, ...hours('2026-11-17', 0, 10, () => 20)],
-  }] }]
-  assert.deepEqual(awdbTemps(payload, '1308:UT:SNTL', 'America/Denver', Date.parse('2026-11-18T12:00:00Z')), { '2026-11-16': { min: -10, max: 5 } })
+const nwsHours = (date: string, from: number, to: number, o: (h: number) => Partial<NwsObservation>): NwsObservation[] =>
+  Array.from({ length: to - from + 1 }, (_, i) => ({ time: `${date}T${String(from + i).padStart(2, '0')}:00:00-07:00`, tempC: -5, windKmh: 10, gustKmh: null, directionDeg: 180, ...o(from + i) }))
+
+test('NWS daily temperature and peak wind need most of the local day', () => {
+  const now = Date.parse('2026-12-07T12:00:00Z')
+  const observations = [
+    ...nwsHours('2026-12-05', 0, 23, h => h === 4 ? { tempC: -12, gustKmh: 60, directionDeg: 350 } : h === 15 ? { tempC: 1, windKmh: 40, directionDeg: null } : {}),
+    ...nwsHours('2026-12-06', 0, 10, () => ({})),
+    { time: '2026-12-07T05:30:00Z', tempC: null, windKmh: 30, gustKmh: null, directionDeg: 90 },
+  ]
+  assert.deepEqual(nwsTemps(observations, 'America/Denver', now), { '2026-12-05': { min: -12, max: 1 } })
+  assert.deepEqual(nwsWinds(observations, 'America/Denver', now), { '2026-12-05': { kmh: 60, from: 'N' } })
+  assert.deepEqual(nwsReadings(observations, now), {
+    tempC: { value: -5, observedAt: Date.parse('2026-12-06T17:00:00Z') },
+    windKmh: { value: 30, observedAt: Date.parse('2026-12-07T05:30:00Z') },
+  })
+})
+
+test('Alta reads snow from SNOTEL and temperature and wind from NWS in one payload', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json([{ station: 'ALT', observations: nwsHours('2026-12-05', 0, 23, () => ({})) }]))
+  const alta = await getObservations(observationStations.alta!, new AbortController().signal, Date.parse('2026-12-06T12:00:00Z'))
+  assert.equal(alta.depth, null)
+  assert.deepEqual(alta.temps, { '2026-12-05': { min: -5, max: -5 } })
+  assert.deepEqual(alta.winds, { '2026-12-05': { kmh: 10, from: 'S' } })
 })
 
 test('AMeDAS daily temperatures come from the 00:00 JST record of the next day', () => {

@@ -203,6 +203,30 @@ impl Upstream for Remote {
                     "depthOfSnowOnGround":3.0,"depthOfSnowOnGroundIsTrace":false,
                 }]}))?,
             },
+            "nws" => {
+                assert_eq!(r.timeout.as_secs(), 15);
+                let url = Url::parse(&r.url)?;
+                let id = url.path_segments().unwrap().nth(1).unwrap().to_owned();
+                let next = url.query_pairs().any(|(k, _)| k == "cursor");
+                let (time, pagination) = if next {
+                    ("2026-11-19T12:00:00+00:00", json!({}))
+                } else {
+                    (
+                        "2026-11-28T03:00:00+00:00",
+                        json!({"next": format!("https://api.weather.gov/stations/{id}/observations?cursor=c")}),
+                    )
+                };
+                Reply {
+                    status: self.status,
+                    body: serde_json::to_vec(&json!({"features":[{"properties":{
+                        "timestamp": time,
+                        "temperature":{"unitCode":"wmoUnit:degC","value":-8,"qualityControl":"V"},
+                        "windSpeed":{"unitCode":"wmoUnit:km_h-1","value":24.5,"qualityControl":"V"},
+                        "windGust":{"unitCode":"wmoUnit:km_h-1","value":null,"qualityControl":"Z"},
+                        "windDirection":{"unitCode":"wmoUnit:degree_(angle)","value":150,"qualityControl":"X"},
+                    }}],"pagination":pagination}))?,
+                }
+            }
             _ => unreachable!(),
         };
         self.requests.lock().unwrap().push(r);
@@ -394,7 +418,7 @@ async fn station_refresh_stores_every_station_and_keeps_them_on_failure() {
     let mut remote = Remote::with_points(&[]);
     assert_eq!(
         crate::stations::refresh(&store, &remote, AT).await.unwrap(),
-        3
+        5
     );
     let requests: Vec<_> = remote
         .requests
@@ -406,7 +430,7 @@ async fn station_refresh_stores_every_station_and_keeps_them_on_failure() {
     let url = Url::parse(&requests.iter().find(|r| r.0 == "snotel").unwrap().1).unwrap();
     let params: std::collections::HashMap<_, _> = url.query_pairs().collect();
     assert_eq!(params["stationTriplets"], "1308:UT:SNTL,766:UT:SNTL");
-    assert_eq!(params["elements"], "SNWD,TOBS,WSPDV");
+    assert_eq!(params["elements"], "SNWD");
     assert_eq!(params["beginDate"], "2026-11-19");
     assert_eq!(params["endDate"], "2026-11-28");
     let amedas: Vec<_> = requests
@@ -452,13 +476,29 @@ async fn station_refresh_stores_every_station_and_keeps_them_on_failure() {
         saved("cocorahs:VT-WS-19"),
         json!([{"obsDateTime":"2026-11-28T07:00:00+00:00","depthOfSnowfall":0.0,"depthOfSnowfallIsTrace":true,"depthOfSnowOnGround":3.0,"depthOfSnowOnGroundIsTrace":false}])
     );
+    let nws: Vec<_> = requests
+        .iter()
+        .filter(|r| r.0 == "nws")
+        .map(|r| r.1.as_str())
+        .collect();
+    assert_eq!(nws.len(), 4);
+    assert!(nws.contains(
+        &"https://api.weather.gov/stations/ALT/observations?start=2026-11-20T03%3A20%3A00.000Z"
+    ));
+    assert_eq!(
+        saved("nws:HDP"),
+        json!({"station":"HDP","observations":[
+            {"time":"2026-11-28T03:00:00+00:00","tempC":-8,"windKmh":24.5,"gustKmh":null,"directionDeg":null},
+            {"time":"2026-11-19T12:00:00+00:00","tempC":-8,"windKmh":24.5,"gustKmh":null,"directionDeg":null},
+        ]})
+    );
     remote.status = 504;
     let error = crate::stations::refresh(&store, &remote, AT)
         .await
         .unwrap_err();
     assert_eq!(
         error.to_string(),
-        "AWDB HTTP 504; AMeDAS HTTP 504; CoCoRaHS HTTP 504"
+        "AWDB HTTP 504; AMeDAS HTTP 504; CoCoRaHS HTTP 504; NWS ALT HTTP 504; NWS HDP HTTP 504"
     );
-    assert_eq!(store.rows.lock().unwrap().stations.len(), 3);
+    assert_eq!(store.rows.lock().unwrap().stations.len(), 5);
 }

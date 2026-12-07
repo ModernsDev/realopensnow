@@ -8,19 +8,20 @@ const japanOffset = '+09:00'
 
 type Station = {
   triplet?: string
+  nws?: string
   path: string
   timezone?: string
   provider: 'snotel' | 'amedas' | 'cocorahs'
   maxAgeHours: number
 }
 
-function snotel(stationNumber: number, resort: string): Station {
-  return { provider: 'snotel', maxAgeHours: 3, triplet: `${stationNumber}:UT:SNTL`, path: `/api/observations/${resort}`, timezone: 'America/Denver' }
+function snotel(stationNumber: number, nws: string, resort: string): Station {
+  return { provider: 'snotel', maxAgeHours: 3, triplet: `${stationNumber}:UT:SNTL`, nws, path: `/api/observations/${resort}`, timezone: 'America/Denver' }
 }
 
 export const observationStations: Record<string, Station | undefined> = {
-  alta: snotel(1308, 'alta'),
-  snowbird: snotel(766, 'snowbird'),
+  alta: snotel(1308, 'ALT', 'alta'),
+  snowbird: snotel(766, 'HDP', 'snowbird'),
   niseko: { provider: 'amedas', maxAgeHours: 3, path: '/api/observations/niseko' },
   stowe: { provider: 'cocorahs', maxAgeHours: 30, path: '/api/observations/stowe' },
 }
@@ -80,36 +81,56 @@ export function awdbDaily(payload: unknown, triplet: string, timezone: string, n
   return daily
 }
 
-export function awdbTemps(payload: unknown, triplet: string, timezone: string, now: number): Record<string, DayTemp> {
-  const { values, times } = awdbSeries(payload, triplet, now)('TOBS', 'degF')
-  const days = new Map<string, number[]>()
-  values.forEach(({ value, qcFlag }, i) => {
-    if (qcFlag !== 'V' || typeof value !== 'number' || times[i] > now) return
-    const date = localDate(times[i], timezone)
-    days.set(date, [...days.get(date) ?? [], (value - 32) * 5 / 9])
-  })
-  const temps: Record<string, DayTemp> = {}
-  for (const [date, list] of days) if (list.length >= 18) temps[date] = { min: Math.min(...list), max: Math.max(...list) }
-  return temps
-}
-
-export function awdbReadings(payload: unknown, triplet: string, now: number): Readings {
-  const series = awdbSeries(payload, triplet, now)
-  const latestMeasure = (code: string, unit: string, convert: (n: number) => number) => {
-    const { values, times, index } = series(code, unit)
-    return values[index]?.qcFlag === 'V' ? measure(values[index].value, times[index], convert) : null
-  }
-  const tempC = latestMeasure('TOBS', 'degF', f => (f - 32) * 5 / 9)
-  const windKmh = latestMeasure('WSPDV', 'mph', mph => mph * 1.609344)
-  const { values, times, index } = series('SNWD', 'in')
+export function awdbReadings(payload: unknown, triplet: string, now: number): Pick<Readings, 'newSnow' | 'depth'> {
+  const { values, times, index } = awdbSeries(payload, triplet, now)('SNWD', 'in')
   const latest = values[index]
-  if (latest?.qcFlag !== 'V') return { newSnow: null, depth: null, tempC, windKmh }
+  if (latest?.qcFlag !== 'V') return { newSnow: null, depth: null }
   const depth = reading(latest.value, times[index], 2.54)
   const start = times[index] - 24 * hour
   const baseIndex = recentIndex(times.map((time, i) => values[i].qcFlag === 'V' && time >= start - 3 * hour ? time : Infinity), start)
   const base = values[baseIndex]?.value
   const increase = depth && typeof base === 'number' && base >= 0 ? latest.value! - base : null
-  return { newSnow: increase === null ? null : reading(increase >= snotelNoiseInches ? increase : 0, times[index], 2.54), depth, tempC, windKmh }
+  return { newSnow: increase === null ? null : reading(increase >= snotelNoiseInches ? increase : 0, times[index], 2.54), depth }
+}
+
+export type NwsObservation = { time: string; tempC: number | null; windKmh: number | null; gustKmh: number | null; directionDeg: number | null }
+const nwsMinHours = 18
+
+function nwsDays(observations: NwsObservation[], timezone: string, now: number, valid: (o: NwsObservation) => boolean) {
+  const days = new Map<string, { list: NwsObservation[]; hours: Set<number> }>()
+  for (const o of observations) {
+    const time = Date.parse(o.time)
+    if (time > now || !valid(o)) continue
+    const date = localDate(time, timezone)
+    const day = days.get(date) ?? { list: [], hours: new Set() }
+    day.list.push(o)
+    day.hours.add(Math.floor(time / hour))
+    days.set(date, day)
+  }
+  return [...days].filter(([, { hours }]) => hours.size >= nwsMinHours).map(([date, { list }]) => [date, list] as const)
+}
+
+export function nwsReadings(observations: NwsObservation[], now: number): Pick<Readings, 'tempC' | 'windKmh'> {
+  const latest = (pick: (o: NwsObservation) => number | null) => {
+    const times = observations.map(o => pick(o) === null ? Infinity : Date.parse(o.time))
+    const index = recentIndex(times, now)
+    return index === -1 ? null : measure(pick(observations[index]), times[index], v => v)
+  }
+  return { tempC: latest(o => o.tempC), windKmh: latest(o => o.windKmh) }
+}
+
+export function nwsTemps(observations: NwsObservation[], timezone: string, now: number): Record<string, DayTemp> {
+  return Object.fromEntries(nwsDays(observations, timezone, now, o => o.tempC !== null).map(([date, list]) => {
+    const values = list.map(o => o.tempC!)
+    return [date, { min: Math.min(...values), max: Math.max(...values) }]
+  }))
+}
+
+export function nwsWinds(observations: NwsObservation[], timezone: string, now: number): Record<string, DayWind> {
+  return Object.fromEntries(nwsDays(observations, timezone, now, o => (o.gustKmh ?? o.windKmh) !== null && o.directionDeg !== null).map(([date, list]) => {
+    const peak = list.reduce((a, b) => (b.gustKmh ?? b.windKmh)! > (a.gustKmh ?? a.windKmh)! ? b : a)
+    return [date, { kmh: (peak.gustKmh ?? peak.windKmh)!, from: compass[Math.round(peak.directionDeg! / 22.5) % 16] }]
+  }))
 }
 
 export function amedasReadings(payload: unknown, now: number): Readings {
@@ -207,8 +228,16 @@ async function response(url: string, signal: AbortSignal) {
 
 export async function getObservations(station: Station, signal: AbortSignal, now = Date.now()): Promise<Observed> {
   const payload = await (await response(station.path, AbortSignal.any([signal, AbortSignal.timeout(10000)]))).json()
-  if (station.triplet) return { ...awdbReadings(payload, station.triplet, now), daily: awdbDaily(payload, station.triplet, station.timezone!, now), temps: awdbTemps(payload, station.triplet, station.timezone!, now), winds: {} }
-  if (!Array.isArray(payload) || payload.length !== 1) throw new Error(t('观测数据格式异常', 'Observations returned an unexpected format'))
+  if (!Array.isArray(payload)) throw new Error(t('观测数据格式异常', 'Observations returned an unexpected format'))
+  if (station.triplet) {
+    const nws: NwsObservation[] = payload.find((item: { station?: string }) => item?.station === station.nws)?.observations ?? []
+    return {
+      ...awdbReadings(payload, station.triplet, now), ...nwsReadings(nws, now),
+      daily: awdbDaily(payload, station.triplet, station.timezone!, now),
+      temps: nwsTemps(nws, station.timezone!, now), winds: nwsWinds(nws, station.timezone!, now),
+    }
+  }
+  if (payload.length !== 1) throw new Error(t('观测数据格式异常', 'Observations returned an unexpected format'))
   const [stored] = payload
   if (station.provider === 'amedas') return { ...amedasReadings(stored, now), daily: amedasDaily(stored), temps: amedasTemps(stored), winds: amedasWinds(stored) }
   if (!Array.isArray(stored)) throw new Error(t('CoCoRaHS 返回格式异常', 'CoCoRaHS returned an unexpected format'))

@@ -86,6 +86,7 @@ impl Network {
         Ok(Self(
             reqwest::Client::builder()
                 .timeout(Duration::from_secs(20))
+                .user_agent("RealOpenSnow (https://snow.moderns.dev)")
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
         ))

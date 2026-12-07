@@ -18,7 +18,7 @@ use crate::{
     io::{Get, Store, Upstream, now_ms},
     models::MODELS,
     ready::{ReadyRow, latest_forecast},
-    stations::station,
+    stations::stations,
     time::{forecast_window, iso_ms, local_date, zone},
 };
 
@@ -299,16 +299,18 @@ async fn observations<S: Store, U: Upstream>(
     State(api): State<Shared<S, U>>,
     Path(resort): Path<String>,
 ) -> Result<Response, Fault> {
-    let id = station(&resort).ok_or(Fault::UnknownRoute)?;
-    let payload = api
-        .store
-        .station(id)
-        .await
-        .map_err(|_| Fault::Database)?
-        .ok_or(Fault::NoObservations)?;
+    let mut payloads = Vec::new();
+    for id in stations(&resort).ok_or(Fault::UnknownRoute)? {
+        if let Some(payload) = api.store.station(id).await.map_err(|_| Fault::Database)? {
+            payloads.push(payload);
+        }
+    }
+    if payloads.is_empty() {
+        return Err(Fault::NoObservations);
+    }
     Ok((
         [(header::CONTENT_TYPE, "application/json")],
-        format!("[{payload}]"),
+        format!("[{}]", payloads.join(",")),
     )
         .into_response())
 }

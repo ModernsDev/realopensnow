@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import { stoweObservationPath, stoweObservations } from './worker/stowe-observations.mjs'
 
 export default defineConfig({
-  server: { proxy: { '^/api/(forecast|location|regions)(/|\\?|$)': { target: 'https://snow.moderns.dev', changeOrigin: true } } },
+  server: { proxy: { '^/api/(forecast|location|regions|observations/(alta|snowbird))(/|\\?|$)': { target: 'https://snow.moderns.dev', changeOrigin: true } } },
   plugins: [react(), {
     name: 'stowe-observations',
     configureServer(server) {

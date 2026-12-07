@@ -139,9 +139,9 @@ tr.today > * { border-top: 2px solid var(--blue); }
 .chart.observed .day { flex: 1 0 auto; }
 .legend-observed { display: inline-flex; align-items: center; gap: 6px; }
 .legend-observed .missing { margin-left: 6px; }
-.day > .day-temp { display: block; margin-top: 2px; font-size: 11px; color: var(--ink); white-space: nowrap; }
-.day > .day-temp.missing { color: var(--line-strong); }
-.legend-observed .day-temp-key { margin-left: 10px; color: var(--muted); }
+.day > .day-note { display: block; margin-top: 2px; font-size: 11px; color: var(--ink); white-space: nowrap; }
+.day > .day-note.missing { color: var(--line-strong); }
+.legend-observed .day-note-key { margin-left: 10px; color: var(--muted); }
 .chart.split .bar-column { min-width: 18px; }
 .chart.split .bars.compact .bar-column { min-width: 4px; }
 .chart.long.split { min-width: calc(var(--days) * 56px); }

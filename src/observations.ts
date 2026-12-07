@@ -30,16 +30,21 @@ export const observationStations: Record<string, Station | undefined> = {
 }
 
 type Reading = { cm: number; observedAt: number; trace?: true }
-type Readings = { newSnow: Reading | null; depth: Reading | null }
+type Measure = { value: number; observedAt: number }
+type Readings = { newSnow: Reading | null; depth: Reading | null; tempC: Measure | null; windKmh: Measure | null }
 type AwdbSeries = {
   stationElement: { elementCode: string; ordinal: number; durationName: string; storedUnitCode: string; derivedData: boolean }
   values: { date: string; value: number | null; qcFlag: string }[]
 }
 
-export const expiredObservation = (reading: Reading, now: number, maxAgeHours = 3) => now - reading.observedAt >= maxAgeHours * hour
+export const expiredObservation = (reading: { observedAt: number }, now: number, maxAgeHours = 3) => now - reading.observedAt >= maxAgeHours * hour
 
 function recentIndex(times: number[], now: number) {
   return times.reduce((latest, time, index) => time <= now && (latest === -1 || time > times[latest]) ? index : latest, -1)
+}
+
+function measure(value: unknown, observedAt: number, convert: (n: number) => number): Measure | null {
+  return typeof value === 'number' && Number.isFinite(value) ? { value: convert(value), observedAt } : null
 }
 
 function reading(value: unknown, observedAt: number, cmPerUnit: number): Reading | null {
@@ -49,19 +54,27 @@ function reading(value: unknown, observedAt: number, cmPerUnit: number): Reading
 export function awdbReadings(payload: unknown, triplet: string, now: number): Readings {
   if (!Array.isArray(payload)) throw new Error(t('AWDB 返回格式异常', 'AWDB returned an unexpected format'))
   const station = (payload as { stationTriplet: string; data: AwdbSeries[] }[]).find(item => item?.stationTriplet === triplet)
-  const data = station?.data.find(({ stationElement: e }) =>
-    e.elementCode === 'SNWD' && e.ordinal === 1 && e.durationName === 'HOURLY' && e.storedUnitCode === 'in' && !e.derivedData)
-  const values = data?.values ?? []
-  const times = values.map(({ date }) => Date.parse(date.replace(' ', 'T') + ':00' + stationOffset))
-  const index = recentIndex(times, now)
+  const series = (code: string, unit: string) => {
+    const values = station?.data.find(({ stationElement: e }) =>
+      e.elementCode === code && e.ordinal === 1 && e.durationName === 'HOURLY' && e.storedUnitCode === unit && !e.derivedData)?.values ?? []
+    const times = values.map(({ date }) => Date.parse(date.replace(' ', 'T') + ':00' + stationOffset))
+    return { values, times, index: recentIndex(times, now) }
+  }
+  const latestMeasure = (code: string, unit: string, convert: (n: number) => number) => {
+    const { values, times, index } = series(code, unit)
+    return values[index]?.qcFlag === 'V' ? measure(values[index].value, times[index], convert) : null
+  }
+  const tempC = latestMeasure('TOBS', 'degF', f => (f - 32) * 5 / 9)
+  const windKmh = latestMeasure('WSPDV', 'mph', mph => mph * 1.609344)
+  const { values, times, index } = series('SNWD', 'in')
   const latest = values[index]
-  if (latest?.qcFlag !== 'V') return { newSnow: null, depth: null }
+  if (latest?.qcFlag !== 'V') return { newSnow: null, depth: null, tempC, windKmh }
   const depth = reading(latest.value, times[index], 2.54)
   const start = times[index] - 24 * hour
   const baseIndex = recentIndex(times.map((time, i) => values[i].qcFlag === 'V' && time >= start - 3 * hour ? time : Infinity), start)
   const base = values[baseIndex]?.value
   const increase = depth && typeof base === 'number' && base >= 0 ? latest.value! - base : null
-  return { newSnow: increase === null ? null : reading(increase >= snotelNoiseInches ? increase : 0, times[index], 2.54), depth }
+  return { newSnow: increase === null ? null : reading(increase >= snotelNoiseInches ? increase : 0, times[index], 2.54), depth, tempC, windKmh }
 }
 
 export function amedasReadings(payload: unknown, now: number): Readings {
@@ -73,6 +86,8 @@ export function amedasReadings(payload: unknown, now: number): Readings {
   return {
     newSnow: latest?.snow24h?.[1] === 0 ? reading(latest.snow24h[0], times[index], 1) : null,
     depth: latest?.snow?.[1] === 0 ? reading(latest.snow[0], times[index], 1) : null,
+    tempC: latest?.temp?.[1] === 0 ? measure(latest.temp[0], times[index], c => c) : null,
+    windKmh: latest?.wind?.[1] === 0 ? measure(latest.wind[0], times[index], ms => ms * 3.6) : null,
   }
 }
 
@@ -87,20 +102,22 @@ type DailyReading = {
 const vermontOffset = new Intl.DateTimeFormat('en', { timeZone: 'America/New_York', timeZoneName: 'longOffset' })
 
 export function cocorahsReadings(payload: DailyReading | null, now: number): Readings {
-  if (payload === null) return { newSnow: null, depth: null }
+  if (payload === null) return { newSnow: null, depth: null, tempC: null, windKmh: null }
 
   const wallTime = payload.obsDateTime?.slice(0, 19)
   const tentative = Date.parse(wallTime + 'Z')
   if (!Number.isFinite(tentative)) throw new Error(t('CoCoRaHS 时间格式异常', 'CoCoRaHS returned an unexpected time format'))
   const offsetAt = (time: number) => vermontOffset.formatToParts(time).find(part => part.type === 'timeZoneName')!.value.slice(3)
   const observedAt = Date.parse(wallTime + offsetAt(Date.parse(wallTime + offsetAt(tentative))))
-  if (observedAt > now) return { newSnow: null, depth: null }
+  if (observedAt > now) return { newSnow: null, depth: null, tempC: null, windKmh: null }
 
   const depthReading = (value: number | null, trace: boolean) =>
     trace ? { cm: 0, trace: true as const, observedAt } : reading(value, observedAt, 2.54)
   return {
     newSnow: depthReading(payload.depthOfSnowfall, payload.depthOfSnowfallIsTrace),
     depth: depthReading(payload.depthOfSnowOnGround, payload.depthOfSnowOnGroundIsTrace),
+    tempC: null,
+    windKmh: null,
   }
 }
 
@@ -115,7 +132,7 @@ export async function getObservations(station: Station, signal: AbortSignal, now
   if (station.triplet) {
     const localDay = (offset: number) => new Date(now - 8 * hour + offset * 24 * hour).toISOString().slice(0, 10)
     const params = new URLSearchParams({
-      stationTriplets: station.triplet, elements: 'SNWD', duration: 'HOURLY', periodRef: 'END',
+      stationTriplets: station.triplet, elements: 'SNWD,TOBS,WSPDV', duration: 'HOURLY', periodRef: 'END',
       beginDate: localDay(-2), endDate: localDay(1), centralTendencyType: 'NONE', returnFlags: 'true',
     })
     const result = await response(`${awdb}?${params}`, requestSignal)

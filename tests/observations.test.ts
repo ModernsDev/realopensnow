@@ -5,25 +5,28 @@ import { amedasReadings, awdbReadings, cocorahsReadings, expiredObservation } fr
 test('AMeDAS distinguishes valid zero and unavailable measurements at the latest completed hour', () => {
   const readings = amedasReadings({
     '20261118031000': { snow24h: [4, 0], snow: [9, 0] },
-    '20261118040000': { snow24h: [0, 0], snow: [8, 1] },
+    '20261118040000': { snow24h: [0, 0], snow: [8, 1], temp: [-1.5, 0], wind: [2, 0] },
     '20261118050000': { snow24h: [7, 0], snow: [8, 0] },
   }, Date.parse('2026-11-17T19:20:00Z'))
 
   assert.deepEqual(readings, {
     newSnow: { cm: 0, observedAt: Date.parse('2026-11-17T19:00:00Z') },
     depth: null,
+    tempC: { value: -1.5, observedAt: Date.parse('2026-11-17T19:00:00Z') },
+    windKmh: { value: 7.2, observedAt: Date.parse('2026-11-17T19:00:00Z') },
   })
 })
 
 test('AWDB uses the direct SNWD series and the station timestamp offset', () => {
-  const series = (ordinal: number, value: number) => ({
-    stationElement: { elementCode: 'SNWD', ordinal, durationName: 'HOURLY', storedUnitCode: 'in', derivedData: false },
+  const series = (ordinal: number, value: number, elementCode = 'SNWD', storedUnitCode = 'in') => ({
+    stationElement: { elementCode, ordinal, durationName: 'HOURLY', storedUnitCode, derivedData: false },
     values: [{ date: '2026-11-17 11:00', value, qcFlag: 'V' }],
   })
-  const readings = awdbReadings([{ stationTriplet: '766:UT:SNTL', data: [series(2, 23), series(1, 10)] }],
+  const readings = awdbReadings([{ stationTriplet: '766:UT:SNTL', data: [series(2, 23), series(1, 10), series(1, 14, 'TOBS', 'degF'), series(1, 10, 'WSPDV', 'mph')] }],
     '766:UT:SNTL', Date.parse('2026-11-17T19:35:00Z'))
+  const observedAt = Date.parse('2026-11-17T19:00:00Z')
 
-  assert.deepEqual(readings, { newSnow: null, depth: { cm: 25.4, observedAt: Date.parse('2026-11-17T19:00:00Z') } })
+  assert.deepEqual(readings, { newSnow: null, depth: { cm: 25.4, observedAt }, tempC: { value: -10, observedAt }, windKmh: { value: 16.09344, observedAt } })
   assert.equal(expiredObservation(readings.depth!, Date.parse('2026-11-17T21:59:59Z')), false)
   assert.equal(expiredObservation(readings.depth!, Date.parse('2026-11-17T22:00:00Z')), true)
 })
@@ -36,7 +39,7 @@ test('CoCoRaHS daily reports use local observation time and preserve trace snowf
   }, Date.parse('2026-11-17T19:00:00Z'))
 
   const observedAt = Date.parse('2026-11-17T11:00:00Z')
-  assert.deepEqual(readings, { newSnow: { cm: 0, trace: true, observedAt }, depth: { cm: 2.54, observedAt } })
+  assert.deepEqual(readings, { newSnow: { cm: 0, trace: true, observedAt }, depth: { cm: 2.54, observedAt }, tempC: null, windKmh: null })
   assert.equal(expiredObservation(readings.newSnow!, observedAt + 30 * 3600000, 30), true)
 })
 

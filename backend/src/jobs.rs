@@ -338,8 +338,8 @@ pub async fn refresh(
         stations::refresh(store, upstream, started_ms)
     );
     match stations {
-        Ok(saved) => info!(event = "snotel_refresh", saved),
-        Err(error) => warn!(event = "snotel_refresh_failed", error = %format!("{error:#}")),
+        Ok(saved) => info!(event = "station_refresh", saved),
+        Err(error) => warn!(event = "station_refresh_failed", error = %format!("{error:#}")),
     }
     summary
 }

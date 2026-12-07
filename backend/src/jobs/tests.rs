@@ -180,6 +180,29 @@ impl Upstream for Remote {
                     ]))?,
                 }
             }
+            "amedas" => {
+                assert_eq!(r.timeout.as_secs(), 10);
+                let body = match r.url.rsplit_once('/').unwrap().1 {
+                    "latest_time.txt" => b"2026-11-28T12:20:00+09:00\n".to_vec(),
+                    name => {
+                        let chunk = name.strip_suffix(".json").unwrap().replace('_', "");
+                        serde_json::to_vec(&json!({ format!("{chunk}0000"): {"snow24h":[1,0]} }))?
+                    }
+                };
+                Reply {
+                    status: self.status,
+                    body,
+                }
+            }
+            "cocorahs" => Reply {
+                status: self.status,
+                body: serde_json::to_vec(&json!({"results":[{
+                    "stationNumber":"VT-WS-19","units":"english","notes":"dropped",
+                    "obsDateTime":"2026-11-28T07:00:00+00:00",
+                    "depthOfSnowfall":0.0,"depthOfSnowfallIsTrace":true,
+                    "depthOfSnowOnGround":3.0,"depthOfSnowOnGroundIsTrace":false,
+                }]}))?,
+            },
             _ => unreachable!(),
         };
         self.requests.lock().unwrap().push(r);
@@ -366,31 +389,76 @@ fn slots_use_start_hour_in_utc() {
 }
 
 #[tokio::test]
-async fn snotel_refresh_stores_known_stations_and_keeps_them_on_failure() {
+async fn station_refresh_stores_every_station_and_keeps_them_on_failure() {
     let store = Memory::default();
     let mut remote = Remote::with_points(&[]);
     assert_eq!(
         crate::stations::refresh(&store, &remote, AT).await.unwrap(),
-        1
+        3
     );
-    let url = Url::parse(&remote.requests.lock().unwrap()[0].url).unwrap();
+    let requests: Vec<_> = remote
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|r| (r.kind, r.url.clone()))
+        .collect();
+    let url = Url::parse(&requests.iter().find(|r| r.0 == "snotel").unwrap().1).unwrap();
     let params: std::collections::HashMap<_, _> = url.query_pairs().collect();
     assert_eq!(params["stationTriplets"], "1308:UT:SNTL,766:UT:SNTL");
     assert_eq!(params["elements"], "SNWD,TOBS,WSPDV");
     assert_eq!(params["beginDate"], "2026-11-19");
     assert_eq!(params["endDate"], "2026-11-28");
+    let amedas: Vec<_> = requests
+        .iter()
+        .filter(|r| r.0 == "amedas")
+        .map(|r| r.1.rsplit_once('/').unwrap().1)
+        .collect();
     assert_eq!(
-        store.rows.lock().unwrap().stations,
-        [(
-            "1308:UT:SNTL".into(),
-            r#"{"stationTriplet":"1308:UT:SNTL","data":[]}"#.into(),
-            AT
-        )]
+        amedas,
+        [
+            "latest_time.txt",
+            "20261128_12.json",
+            "20261128_00.json",
+            "20261127_00.json",
+            "20261126_00.json",
+            "20261125_00.json",
+            "20261124_00.json",
+            "20261123_00.json",
+            "20261122_00.json",
+            "20261121_00.json",
+        ]
+    );
+    let stations = store.rows.lock().unwrap().stations.clone();
+    let saved = |id: &str| -> Value {
+        serde_json::from_str(
+            &stations
+                .iter()
+                .find(|(s, _, at)| s == id && *at == AT)
+                .unwrap()
+                .1,
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        saved("1308:UT:SNTL"),
+        json!({"stationTriplet":"1308:UT:SNTL","data":[]})
+    );
+    let niseko = saved("amedas:16217");
+    assert_eq!(niseko.as_object().unwrap().len(), 9);
+    assert_eq!(niseko["20261128000000"], json!({"snow24h":[1,0]}));
+    assert_eq!(niseko["20261121120000"], Value::Null);
+    assert_eq!(
+        saved("cocorahs:VT-WS-19"),
+        json!([{"obsDateTime":"2026-11-28T07:00:00+00:00","depthOfSnowfall":0.0,"depthOfSnowfallIsTrace":true,"depthOfSnowOnGround":3.0,"depthOfSnowOnGroundIsTrace":false}])
     );
     remote.status = 504;
     let error = crate::stations::refresh(&store, &remote, AT)
         .await
         .unwrap_err();
-    assert_eq!(error.to_string(), "AWDB HTTP 504");
-    assert_eq!(store.rows.lock().unwrap().stations.len(), 1);
+    assert_eq!(
+        error.to_string(),
+        "AWDB HTTP 504; AMeDAS HTTP 504; CoCoRaHS HTTP 504"
+    );
+    assert_eq!(store.rows.lock().unwrap().stations.len(), 3);
 }

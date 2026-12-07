@@ -178,7 +178,7 @@ test('tracked points require the bearer secret and expand distinct catalog favor
   assert.deepEqual(env.DB.prepare.mock.calls[0].arguments, ['SELECT DISTINCT resort_id FROM user_favorites'])
 })
 
-test('SNOTEL observation routes forward to the backend', async t => {
+test('Station observation routes forward to the backend', async t => {
   const { request, upstream } = setup(t)
   const alta = [{ stationTriplet: '1308:UT:SNTL', data: [] }]
   upstream.mock.mockImplementation(async () => Response.json(alta))
@@ -186,7 +186,9 @@ test('SNOTEL observation routes forward to the backend', async t => {
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), alta)
   assert.equal(String(upstream.mock.calls[0].arguments[0]), 'https://backend.example/api/observations/alta')
-  assert.equal((await request('/api/observations/niseko')).status, 404)
+  await request('/api/observations/stowe')
+  assert.equal(String(upstream.mock.calls[1].arguments[0]), 'https://backend.example/api/observations/stowe')
+  assert.equal((await request('/api/observations/whistler')).status, 404)
   assert.equal((await request('/api/observations/alta', 'POST')).status, 404)
-  assert.equal(upstream.mock.callCount(), 1)
+  assert.equal(upstream.mock.callCount(), 2)
 })

@@ -3,22 +3,22 @@ const hour = 60 * 60 * 1000
 const stationOffset = '-08:00'
 const snotelNoiseInches = 2
 const japanOffset = '+09:00'
-const awdb = 'https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data'
 const amedas = 'https://www.jma.go.jp/bosai/amedas/data'
 
 type Station = {
   triplet?: string
+  path?: string
   provider: 'snotel' | 'amedas' | 'cocorahs'
   maxAgeHours: number
 }
 
-function snotel(stationNumber: number): Station {
-  return { provider: 'snotel', maxAgeHours: 3, triplet: `${stationNumber}:UT:SNTL` }
+function snotel(stationNumber: number, resort: string): Station {
+  return { provider: 'snotel', maxAgeHours: 3, triplet: `${stationNumber}:UT:SNTL`, path: `/api/observations/${resort}` }
 }
 
 export const observationStations: Record<string, Station | undefined> = {
-  alta: snotel(1308),
-  snowbird: snotel(766),
+  alta: snotel(1308, 'alta'),
+  snowbird: snotel(766, 'snowbird'),
   niseko: {
     provider: 'amedas',
     maxAgeHours: 3,
@@ -130,12 +130,7 @@ async function response(url: string, signal: AbortSignal) {
 export async function getObservations(station: Station, signal: AbortSignal, now = Date.now()): Promise<Readings> {
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(10000)])
   if (station.triplet) {
-    const localDay = (offset: number) => new Date(now - 8 * hour + offset * 24 * hour).toISOString().slice(0, 10)
-    const params = new URLSearchParams({
-      stationTriplets: station.triplet, elements: 'SNWD,TOBS,WSPDV', duration: 'HOURLY', periodRef: 'END',
-      beginDate: localDay(-2), endDate: localDay(1), centralTendencyType: 'NONE', returnFlags: 'true',
-    })
-    const result = await response(`${awdb}?${params}`, requestSignal)
+    const result = await response(station.path!, requestSignal)
     return awdbReadings(await result.json(), station.triplet, now)
   }
   if (station.provider === 'cocorahs') {

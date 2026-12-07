@@ -1,5 +1,6 @@
 import { assets, points } from './generated.js'
 import { stoweObservationPath, stoweObservations } from './stowe-observations.mjs'
+import { refreshSnotel, snotelObservations, snotelStations } from './snotel-observations.mjs'
 import { auth, me } from './accounts.mjs'
 import { forwardWeather, trackedPoints } from './backend.mjs'
 
@@ -23,6 +24,11 @@ export default {
       if (request.method !== 'GET') return new Response(null, { status: 405 })
       return stoweObservations()
     }
+    const [, observations] = url.pathname.match(/^\/api\/observations\/(\w+)$/) ?? []
+    if (Object.hasOwn(snotelStations, observations ?? '')) {
+      if (request.method !== 'GET') return new Response(null, { status: 405 })
+      return snotelObservations(env, observations)
+    }
     if (url.pathname.startsWith('/api/auth/')) return auth(env, url.origin).handler(request)
     if (url.pathname === '/api/me') return me(request, env, url)
     if (url.pathname.startsWith('/api/')) return api(request, env, ctx, url)
@@ -37,5 +43,8 @@ export default {
         'x-content-type-options': 'nosniff',
       },
     })
+  },
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(refreshSnotel(env, controller.scheduledTime))
   },
 }

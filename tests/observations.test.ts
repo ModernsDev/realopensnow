@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { amedasDaily, amedasReadings, awdbDaily, awdbReadings, cocorahsDaily, cocorahsReadings, expiredObservation, getObservations, observationStations } from '../src/observations.ts'
+import { amedasDaily, amedasReadings, amedasTemps, awdbDaily, awdbReadings, awdbTemps, cocorahsDaily, cocorahsReadings, expiredObservation, getObservations, observationStations } from '../src/observations.ts'
 
 test('AMeDAS distinguishes valid zero and unavailable measurements at the latest completed hour', () => {
   const readings = amedasReadings({
@@ -107,4 +107,22 @@ test('Niseko and Stowe read the stored backend payload for the latest reading an
   assert.deepEqual(niseko.newSnow, { cm: 6, observedAt: Date.parse('2026-11-17T15:00:00Z') })
   assert.deepEqual(niseko.daily, { '2026-11-17': 6, '2026-11-16': 0 })
   assert.deepEqual(fetch.mock.calls.map(call => call.arguments[0]), ['/api/observations/stowe', '/api/observations/niseko'])
+})
+
+test('AWDB daily temperatures need most of the local day and convert to Celsius', () => {
+  const hours = (date: string, from: number, to: number, f: (h: number) => number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({ date: `${date} ${String(from + i).padStart(2, '0')}:00`, value: f(from + i), qcFlag: 'V' }))
+  const payload = [{ stationTriplet: '1308:UT:SNTL', data: [{
+    stationElement: { elementCode: 'TOBS', ordinal: 1, durationName: 'HOURLY', storedUnitCode: 'degF', derivedData: false },
+    values: [...hours('2026-11-16', 0, 23, h => h === 5 ? 14 : h === 14 ? 41 : 32), { date: '2026-11-16 23:00', value: 99, qcFlag: 'S' }, ...hours('2026-11-17', 0, 10, () => 20)],
+  }] }]
+  assert.deepEqual(awdbTemps(payload, '1308:UT:SNTL', 'America/Denver', Date.parse('2026-11-18T12:00:00Z')), { '2026-11-16': { min: -10, max: 5 } })
+})
+
+test('AMeDAS daily temperatures come from the 00:00 JST record of the next day', () => {
+  assert.deepEqual(amedasTemps({
+    '20261207000000': { maxTemp: [2.4, 0], minTemp: [-5.7, 0] },
+    '20261207001000': { maxTemp: [0.3, 0], minTemp: [0.2, 0] },
+    '20261208000000': { maxTemp: [1.9, 1], minTemp: [-2.4, 0] },
+  }), { '2026-12-06': { min: -5.7, max: 2.4 } })
 })

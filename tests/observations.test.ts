@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { amedasReadings, awdbDaily, awdbReadings, cocorahsReadings, expiredObservation } from '../src/observations.ts'
+import { amedasDaily, amedasReadings, awdbDaily, awdbReadings, cocorahsDaily, cocorahsReadings, expiredObservation, getObservations, observationStations } from '../src/observations.ts'
 
 test('AMeDAS distinguishes valid zero and unavailable measurements at the latest completed hour', () => {
   const readings = amedasReadings({
@@ -70,4 +70,41 @@ test('AWDB daily depth gain compares the last valid reading of each local day wi
   }] }]
   assert.deepEqual(awdbDaily(payload, '1308:UT:SNTL', 'America/Denver', Date.parse('2026-11-21T00:00:00Z')),
     { '2026-11-15': 12.7, '2026-11-16': 0, '2026-11-17': 0 })
+})
+
+test('AMeDAS daily snowfall is the valid snow24h at 24:00 JST, credited to the day it ends', () => {
+  assert.deepEqual(amedasDaily({
+    '20261118000000': { snow24h: [5, 0] },
+    '20261119000000': { snow24h: [0, 0] },
+    '20261120000000': { snow24h: [3, 1] },
+    '20261120010000': { snow24h: [9, 0] },
+    '20261121000000': { snow24h: [null, 0] },
+  }), { '2026-11-17': 5, '2026-11-18': 0 })
+})
+
+const cocorahsRow = (date: string, depthOfSnowfall: number | null, depthOfSnowfallIsTrace = false) =>
+  ({ obsDateTime: `${date}T07:00:00+00:00`, depthOfSnowfall, depthOfSnowfallIsTrace, depthOfSnowOnGround: 3, depthOfSnowOnGroundIsTrace: false })
+
+test('CoCoRaHS morning reports credit the previous local day, keep trace as 0 and skip missing snowfall', () => {
+  const now = Date.parse('2026-11-17T19:00:00Z')
+  assert.deepEqual(cocorahsDaily([
+    cocorahsRow('2026-11-18', 4),
+    cocorahsRow('2026-11-17', 0, true),
+    cocorahsRow('2026-11-16', 1),
+    cocorahsRow('2026-11-15', null),
+  ], now), { '2026-11-16': 0, '2026-11-15': 2.54 })
+})
+
+test('Niseko and Stowe read the stored backend payload for the latest reading and daily history', async t => {
+  const now = Date.parse('2026-11-17T19:00:00Z')
+  const fetch = t.mock.method(globalThis, 'fetch', async (url: string) => Response.json(url.endsWith('/stowe')
+    ? [[cocorahsRow('2026-11-17', 2), cocorahsRow('2026-11-16', 0, true)]]
+    : [{ '20261118000000': { snow24h: [6, 0], snow: [40, 0] }, '20261117000000': { snow24h: [0, 0] } }]))
+  const stowe = await getObservations(observationStations.stowe!, new AbortController().signal, now)
+  assert.equal(stowe.newSnow?.cm, 5.08)
+  assert.deepEqual(stowe.daily, { '2026-11-16': 5.08, '2026-11-15': 0 })
+  const niseko = await getObservations(observationStations.niseko!, new AbortController().signal, now)
+  assert.deepEqual(niseko.newSnow, { cm: 6, observedAt: Date.parse('2026-11-17T15:00:00Z') })
+  assert.deepEqual(niseko.daily, { '2026-11-17': 6, '2026-11-16': 0 })
+  assert.deepEqual(fetch.mock.calls.map(call => call.arguments[0]), ['/api/observations/stowe', '/api/observations/niseko'])
 })

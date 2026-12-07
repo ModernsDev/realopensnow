@@ -5,11 +5,10 @@ const hour = 60 * 60 * 1000
 const stationOffset = '-08:00'
 const snotelNoiseInches = 2
 const japanOffset = '+09:00'
-const amedas = 'https://www.jma.go.jp/bosai/amedas/data'
 
 type Station = {
   triplet?: string
-  path?: string
+  path: string
   timezone?: string
   provider: 'snotel' | 'amedas' | 'cocorahs'
   maxAgeHours: number
@@ -22,14 +21,8 @@ function snotel(stationNumber: number, resort: string): Station {
 export const observationStations: Record<string, Station | undefined> = {
   alta: snotel(1308, 'alta'),
   snowbird: snotel(766, 'snowbird'),
-  niseko: {
-    provider: 'amedas',
-    maxAgeHours: 3,
-  },
-  stowe: {
-    provider: 'cocorahs',
-    maxAgeHours: 30,
-  },
+  niseko: { provider: 'amedas', maxAgeHours: 3, path: '/api/observations/niseko' },
+  stowe: { provider: 'cocorahs', maxAgeHours: 30, path: '/api/observations/stowe' },
 }
 
 type Reading = { cm: number; observedAt: number; trace?: true }
@@ -40,6 +33,8 @@ type AwdbSeries = {
   stationElement: { elementCode: string; ordinal: number; durationName: string; storedUnitCode: string; derivedData: boolean }
   values: { date: string; value: number | null; qcFlag: string }[]
 }
+
+const previousDate = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) - 24 * hour).toISOString().slice(0, 10)
 
 export const expiredObservation = (reading: { observedAt: number }, now: number, maxAgeHours = 3) => now - reading.observedAt >= maxAgeHours * hour
 
@@ -74,7 +69,7 @@ export function awdbDaily(payload: unknown, triplet: string, timezone: string, n
   })
   const daily: Record<string, number> = {}
   for (const [date, end] of last) {
-    const base = last.get(new Date(Date.parse(`${date}T12:00:00Z`) - 24 * hour).toISOString().slice(0, 10))
+    const base = last.get(previousDate(date))
     if (base === undefined) continue
     const gain = end - base
     daily[date] = gain >= snotelNoiseInches ? gain * 2.54 : 0
@@ -115,6 +110,16 @@ export function amedasReadings(payload: unknown, now: number): Readings {
   }
 }
 
+export function amedasDaily(payload: Record<string, { snow24h?: [number | null, number] }>): Record<string, number> {
+  const daily: Record<string, number> = {}
+  for (const [key, row] of Object.entries(payload)) {
+    const midnight = /^(\d{4})(\d\d)(\d\d)000000$/.exec(key)
+    const [value, flag] = row.snow24h ?? []
+    if (midnight && flag === 0 && typeof value === 'number' && value >= 0) daily[previousDate(`${midnight[1]}-${midnight[2]}-${midnight[3]}`)] = value
+  }
+  return daily
+}
+
 type DailyReading = {
   obsDateTime: string
   depthOfSnowfall: number | null
@@ -145,6 +150,15 @@ export function cocorahsReadings(payload: DailyReading | null, now: number): Rea
   }
 }
 
+export function cocorahsDaily(rows: DailyReading[], now: number): Record<string, number> {
+  const daily: Record<string, number> = {}
+  for (const row of rows) {
+    const { newSnow } = cocorahsReadings(row, now)
+    if (newSnow) daily[previousDate(row.obsDateTime.slice(0, 10))] = newSnow.cm
+  }
+  return daily
+}
+
 async function response(url: string, signal: AbortSignal) {
   const result = await fetch(url, { signal })
   if (!result.ok) throw new Error(t(`数据源返回 HTTP ${result.status}`, `Data source returned HTTP ${result.status}`))
@@ -152,21 +166,13 @@ async function response(url: string, signal: AbortSignal) {
 }
 
 export async function getObservations(station: Station, signal: AbortSignal, now = Date.now()): Promise<Observed> {
-  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(10000)])
-  if (station.triplet) {
-    const payload = await (await response(station.path!, requestSignal)).json()
-    return { ...awdbReadings(payload, station.triplet, now), daily: awdbDaily(payload, station.triplet, station.timezone!, now) }
-  }
-  if (station.provider === 'cocorahs') {
-    const result = await response('/api/observations/stowe', requestSignal)
-    return { ...cocorahsReadings(await result.json(), now), daily: {} }
-  }
-  const latest = (await (await response(`${amedas}/latest_time.txt`, requestSignal)).text()).trim()
-  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00$/.test(latest)) throw new Error(t('AMeDAS 时间格式异常', 'AMeDAS returned an unexpected time format'))
-  const day = latest.slice(0, 10).replaceAll('-', '')
-  const block = String(Math.floor(Number(latest.slice(11, 13)) / 3) * 3).padStart(2, '0')
-  const result = await response(`${amedas}/point/16217/${day}_${block}.json`, requestSignal)
-  return { ...amedasReadings(await result.json(), now), daily: {} }
+  const payload = await (await response(station.path, AbortSignal.any([signal, AbortSignal.timeout(10000)]))).json()
+  if (station.triplet) return { ...awdbReadings(payload, station.triplet, now), daily: awdbDaily(payload, station.triplet, station.timezone!, now) }
+  if (!Array.isArray(payload) || payload.length !== 1) throw new Error(t('观测数据格式异常', 'Observations returned an unexpected format'))
+  const [stored] = payload
+  if (station.provider === 'amedas') return { ...amedasReadings(stored, now), daily: amedasDaily(stored) }
+  if (!Array.isArray(stored)) throw new Error(t('CoCoRaHS 返回格式异常', 'CoCoRaHS returned an unexpected format'))
+  return { ...cocorahsReadings(stored[0] ?? null, now), daily: cocorahsDaily(stored, now) }
 }
 
 export type ObservationResult = { readings: Observed } | { error: string }

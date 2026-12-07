@@ -306,4 +306,27 @@ impl Store for Db {
             &[&point],
         ).await?.map(|r| Ok((point_row(&r)?, serde_json::from_str(r.try_get("payload")?)?))).transpose()
     }
+
+    async fn save_stations(&self, rows: &[(String, String)], now_ms: i64) -> Result<()> {
+        let mut client = self.connection().await?;
+        let tx = client.transaction().await?;
+        for (station, payload) in rows {
+            tx.execute("INSERT INTO snow.station_observations (station,payload,fetched_at) VALUES ($1,$2,$3) ON CONFLICT (station) DO UPDATE SET payload=EXCLUDED.payload,fetched_at=EXCLUDED.fetched_at", &[station, payload, &now_ms]).await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn station(&self, station: &str) -> Result<Option<String>> {
+        Ok(self
+            .connection()
+            .await?
+            .query_opt(
+                "SELECT payload FROM snow.station_observations WHERE station=$1",
+                &[&station],
+            )
+            .await?
+            .map(|row| row.try_get(0))
+            .transpose()?)
+    }
 }

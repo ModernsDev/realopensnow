@@ -38,6 +38,7 @@ struct Memory {
     row: Mutex<Option<(PointRow, Value)>>,
     fail: AtomicBool,
     hang: AtomicBool,
+    station: Mutex<Option<String>>,
 }
 
 impl Store for Memory {
@@ -64,6 +65,16 @@ impl Store for Memory {
             return std::future::pending().await;
         }
         Ok(self.row.lock().unwrap().clone())
+    }
+    async fn save_stations(&self, _: &[(String, String)], _: i64) -> Result<()> {
+        unreachable!()
+    }
+    async fn station(&self, id: &str) -> Result<Option<String>> {
+        assert_eq!(id, "766:UT:SNTL");
+        if self.fail.load(Ordering::Relaxed) {
+            bail!("DB unavailable")
+        }
+        Ok(self.station.lock().unwrap().clone())
     }
 }
 
@@ -385,4 +396,24 @@ async fn whole_request_deadline_covers_database_waits() {
         )
     );
     assert!(source.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn observations_serve_the_stored_station_series() {
+    let (app, db, _) = setup();
+    let (status, body) = send(&app, Method::GET, "/api/observations/snowbird", "en").await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        body["error"],
+        "Station observations are not available yet. Please try again later."
+    );
+    *db.station.lock().unwrap() = Some(r#"{"stationTriplet":"766:UT:SNTL","data":[]}"#.into());
+    let (status, body) = send(&app, Method::GET, "/api/observations/snowbird", "en").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!([{"stationTriplet":"766:UT:SNTL","data":[]}]));
+    db.fail.store(true, Ordering::Relaxed);
+    let (status, _) = send(&app, Method::GET, "/api/observations/snowbird", "en").await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let (status, _) = send(&app, Method::GET, "/api/observations/niseko", "en").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

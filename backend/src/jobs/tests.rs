@@ -19,6 +19,7 @@ struct Rows {
     writes: Vec<Value>,
     outcomes: VecDeque<WriteState>,
     version_reads: usize,
+    stations: Vec<(String, String, i64)>,
 }
 
 #[derive(Default)]
@@ -74,6 +75,16 @@ impl Store for Memory {
         Ok(rows.outcomes.pop_front().unwrap_or(WriteState::Committed))
     }
     async fn tracked_forecast(&self, _: &str) -> Result<Option<(PointRow, Value)>> {
+        unreachable!()
+    }
+    async fn save_stations(&self, rows: &[(String, String)], at: i64) -> Result<()> {
+        let mut saved = self.rows.lock().unwrap();
+        saved
+            .stations
+            .extend(rows.iter().map(|(s, p)| (s.clone(), p.clone(), at)));
+        Ok(())
+    }
+    async fn station(&self, _: &str) -> Result<Option<String>> {
         unreachable!()
     }
 }
@@ -156,6 +167,17 @@ impl Upstream for Remote {
                 Reply {
                     status: self.status,
                     body,
+                }
+            }
+            "snotel" => {
+                assert_eq!(r.timeout.as_secs(), 25);
+                Reply {
+                    status: self.status,
+                    body: serde_json::to_vec(&json!([
+                        {"stationTriplet":"1308:UT:SNTL","data":[]},
+                        {"stationTriplet":"999:UT:SNTL","data":[]},
+                        {"stationTriplet":"766:UT:SNTL"},
+                    ]))?,
                 }
             }
             _ => unreachable!(),
@@ -341,4 +363,34 @@ fn slots_use_start_hour_in_utc() {
     assert_eq!(snapshot_slot(AT, false), None);
     assert_eq!(snapshot_slot(AT + 3_600_000, true), None);
     assert_eq!(snapshot_slot(AT + 2 * 3_600_000, true), None);
+}
+
+#[tokio::test]
+async fn snotel_refresh_stores_known_stations_and_keeps_them_on_failure() {
+    let store = Memory::default();
+    let mut remote = Remote::with_points(&[]);
+    assert_eq!(
+        crate::stations::refresh(&store, &remote, AT).await.unwrap(),
+        1
+    );
+    let url = Url::parse(&remote.requests.lock().unwrap()[0].url).unwrap();
+    let params: std::collections::HashMap<_, _> = url.query_pairs().collect();
+    assert_eq!(params["stationTriplets"], "1308:UT:SNTL,766:UT:SNTL");
+    assert_eq!(params["elements"], "SNWD,TOBS,WSPDV");
+    assert_eq!(params["beginDate"], "2026-11-25");
+    assert_eq!(params["endDate"], "2026-11-28");
+    assert_eq!(
+        store.rows.lock().unwrap().stations,
+        [(
+            "1308:UT:SNTL".into(),
+            r#"{"stationTriplet":"1308:UT:SNTL","data":[]}"#.into(),
+            AT
+        )]
+    );
+    remote.status = 504;
+    let error = crate::stations::refresh(&store, &remote, AT)
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "AWDB HTTP 504");
+    assert_eq!(store.rows.lock().unwrap().stations.len(), 1);
 }

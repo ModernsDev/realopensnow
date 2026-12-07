@@ -244,10 +244,11 @@ td:first-child, th:first-child { text-align: left; }
   .page-head-inner { padding-block: 24px 36px; }
   main { padding-top: 16px; }
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .resort-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .resort-list { display: flex; gap: 8px; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .resort-list::-webkit-scrollbar { display: none; }
   .workspace:has(.custom-form) .resort-list { display: none; }
   .actions { flex-wrap: wrap; }
-  .resort { flex: 0 0 220px; background: var(--panel); border: 1px solid var(--line); }
+  .resort { flex: 0 0 220px; scroll-snap-align: start; background: var(--panel); border: 1px solid var(--line); }
   .resort + .resort { margin-top: 0; }
     .detail-header, .catalog, .compare { padding-inline: 16px; }
   .compare .mode-switch button { padding-inline: 8px; font-size: 13px; }

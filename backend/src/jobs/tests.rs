@@ -377,7 +377,7 @@ async fn snotel_refresh_stores_known_stations_and_keeps_them_on_failure() {
     let params: std::collections::HashMap<_, _> = url.query_pairs().collect();
     assert_eq!(params["stationTriplets"], "1308:UT:SNTL,766:UT:SNTL");
     assert_eq!(params["elements"], "SNWD,TOBS,WSPDV");
-    assert_eq!(params["beginDate"], "2026-11-25");
+    assert_eq!(params["beginDate"], "2026-11-19");
     assert_eq!(params["endDate"], "2026-11-28");
     assert_eq!(
         store.rows.lock().unwrap().stations,

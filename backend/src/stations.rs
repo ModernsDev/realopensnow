@@ -25,7 +25,7 @@ pub async fn refresh(store: &impl Store, upstream: &impl Upstream, now: i64) -> 
             ("elements", "SNWD,TOBS,WSPDV"),
             ("duration", "HOURLY"),
             ("periodRef", "END"),
-            ("beginDate", &day(-2)?),
+            ("beginDate", &day(-8)?),
             ("endDate", &day(1)?),
             ("centralTendencyType", "NONE"),
             ("returnFlags", "true"),

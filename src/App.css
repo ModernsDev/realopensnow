@@ -131,6 +131,14 @@ tr.today > * { border-top: 2px solid var(--blue); }
 .bar-column.day > div { opacity: .55; }
 .bar-column.day + .bar-column.night { margin-left: 5px; }
 .day.past .bar-column.day > div { opacity: .25; }
+.bar-column.observed > div, .observed-key { background: var(--ink); }
+.day.past .bar-column.observed > div { opacity: .85; }
+.bar-column.observed.missing > div, .observed-key.missing { height: 6px; background: var(--line-strong); }
+.bar-column.observed.missing span { color: var(--muted); }
+.bar-column.observed + .bar-column { margin-left: 5px; }
+.chart.observed .day { flex: 1 0 auto; }
+.legend-observed { display: inline-flex; align-items: center; gap: 6px; }
+.legend-observed .missing { margin-left: 6px; }
 .chart.split .bar-column { min-width: 18px; }
 .chart.split .bars.compact .bar-column { min-width: 4px; }
 .chart.long.split { min-width: calc(var(--days) * 56px); }

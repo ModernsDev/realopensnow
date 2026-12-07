@@ -28,7 +28,8 @@ export const observationStations: Record<string, Station | undefined> = {
 type Reading = { cm: number; observedAt: number; trace?: true }
 type Measure = { value: number; observedAt: number }
 type Readings = { newSnow: Reading | null; depth: Reading | null; tempC: Measure | null; windKmh: Measure | null }
-export type Observed = Readings & { daily: Record<string, number> }
+export type DayTemp = { min: number; max: number }
+export type Observed = Readings & { daily: Record<string, number>; temps: Record<string, DayTemp> }
 type AwdbSeries = {
   stationElement: { elementCode: string; ordinal: number; durationName: string; storedUnitCode: string; derivedData: boolean }
   values: { date: string; value: number | null; qcFlag: string }[]
@@ -77,6 +78,19 @@ export function awdbDaily(payload: unknown, triplet: string, timezone: string, n
   return daily
 }
 
+export function awdbTemps(payload: unknown, triplet: string, timezone: string, now: number): Record<string, DayTemp> {
+  const { values, times } = awdbSeries(payload, triplet, now)('TOBS', 'degF')
+  const days = new Map<string, number[]>()
+  values.forEach(({ value, qcFlag }, i) => {
+    if (qcFlag !== 'V' || typeof value !== 'number' || times[i] > now) return
+    const date = localDate(times[i], timezone)
+    days.set(date, [...days.get(date) ?? [], (value - 32) * 5 / 9])
+  })
+  const temps: Record<string, DayTemp> = {}
+  for (const [date, list] of days) if (list.length >= 18) temps[date] = { min: Math.min(...list), max: Math.max(...list) }
+  return temps
+}
+
 export function awdbReadings(payload: unknown, triplet: string, now: number): Readings {
   const series = awdbSeries(payload, triplet, now)
   const latestMeasure = (code: string, unit: string, convert: (n: number) => number) => {
@@ -108,6 +122,18 @@ export function amedasReadings(payload: unknown, now: number): Readings {
     tempC: latest?.temp?.[1] === 0 ? measure(latest.temp[0], times[index], c => c) : null,
     windKmh: latest?.wind?.[1] === 0 ? measure(latest.wind[0], times[index], ms => ms * 3.6) : null,
   }
+}
+
+type AmedasValue = [number | null, number]
+export function amedasTemps(payload: Record<string, { maxTemp?: AmedasValue; minTemp?: AmedasValue }>): Record<string, DayTemp> {
+  const temps: Record<string, DayTemp> = {}
+  for (const [key, row] of Object.entries(payload)) {
+    const midnight = /^(\d{4})(\d\d)(\d\d)000000$/.exec(key)
+    const [max, maxFlag] = row.maxTemp ?? []
+    const [min, minFlag] = row.minTemp ?? []
+    if (midnight && maxFlag === 0 && minFlag === 0 && typeof max === 'number' && typeof min === 'number') temps[previousDate(`${midnight[1]}-${midnight[2]}-${midnight[3]}`)] = { min, max }
+  }
+  return temps
 }
 
 export function amedasDaily(payload: Record<string, { snow24h?: [number | null, number] }>): Record<string, number> {
@@ -167,12 +193,12 @@ async function response(url: string, signal: AbortSignal) {
 
 export async function getObservations(station: Station, signal: AbortSignal, now = Date.now()): Promise<Observed> {
   const payload = await (await response(station.path, AbortSignal.any([signal, AbortSignal.timeout(10000)]))).json()
-  if (station.triplet) return { ...awdbReadings(payload, station.triplet, now), daily: awdbDaily(payload, station.triplet, station.timezone!, now) }
+  if (station.triplet) return { ...awdbReadings(payload, station.triplet, now), daily: awdbDaily(payload, station.triplet, station.timezone!, now), temps: awdbTemps(payload, station.triplet, station.timezone!, now) }
   if (!Array.isArray(payload) || payload.length !== 1) throw new Error(t('观测数据格式异常', 'Observations returned an unexpected format'))
   const [stored] = payload
-  if (station.provider === 'amedas') return { ...amedasReadings(stored, now), daily: amedasDaily(stored) }
+  if (station.provider === 'amedas') return { ...amedasReadings(stored, now), daily: amedasDaily(stored), temps: amedasTemps(stored) }
   if (!Array.isArray(stored)) throw new Error(t('CoCoRaHS 返回格式异常', 'CoCoRaHS returned an unexpected format'))
-  return { ...cocorahsReadings(stored[0] ?? null, now), daily: cocorahsDaily(stored, now) }
+  return { ...cocorahsReadings(stored[0] ?? null, now), daily: cocorahsDaily(stored, now), temps: {} }
 }
 
 export type ObservationResult = { readings: Observed } | { error: string }

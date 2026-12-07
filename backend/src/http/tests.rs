@@ -414,6 +414,6 @@ async fn observations_serve_the_stored_station_series() {
     db.fail.store(true, Ordering::Relaxed);
     let (status, _) = send(&app, Method::GET, "/api/observations/snowbird", "en").await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    let (status, _) = send(&app, Method::GET, "/api/observations/niseko", "en").await;
+    let (status, _) = send(&app, Method::GET, "/api/observations/whistler", "en").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }

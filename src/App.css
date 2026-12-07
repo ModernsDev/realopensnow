@@ -112,7 +112,7 @@ main { padding-block: 24px 32px; min-width: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; }
 .legend span { display: flex; gap: 6px; align-items: center; }
 .chart-scroll { overflow-x: auto; }
-.chart { margin: 18px 24px 24px; display: flex; gap: 18px; }
+.chart { margin: 18px 24px 16px; display: flex; gap: 18px; }
 .day { flex: 1; min-width: 0; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .day.past .bar-column > div { opacity: .45; }
 .day.today { position: relative; }
@@ -297,7 +297,7 @@ td:first-child, th:first-child { text-align: left; }
 .whisker::before { top: 0; }
 .whisker::after { bottom: 0; }
 .whisker.uncertain { border-left-style: dashed; }
-.simple-legend { display: grid; gap: 6px; margin: -8px 24px 16px; font-size: 13px; }
+.simple-legend { display: grid; gap: 6px; margin: 8px 24px 16px; font-size: 13px; }
 .simple-legend > div { display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: baseline; }
 .simple-legend dt { color: var(--muted); }
 .simple-legend dt label { display: flex; gap: 6px; align-items: center; cursor: pointer; }

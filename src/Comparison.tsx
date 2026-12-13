@@ -1,110 +1,142 @@
-import { t } from './i18n'
+import { en, t } from './i18n'
+import { useState, type CSSProperties } from 'react'
 import { elevationLabel, type QueryPoint, type Resort } from './catalog'
 import { temp, wind, type Units } from './units'
-import { useState } from 'react'
-import { compareForecasts, compareNights } from './compareForecasts'
-import { snowGrades } from './snowQuality'
-import { AgreementTag } from './Forecast'
-import { agreementNote, models, snow, total, weighted, weightLabel, type ForecastWithReport, type Weights } from './weather'
+import { ascending, cell, sortRows, summarize, type Cell, type Metric, type SortKey } from './compareForecasts'
+import { gradeColors, snowGrades } from './snowQuality'
+import { ResortSearch } from './ResortSearch'
+import { models, snow, weighted, weightLabel, type ForecastWithReport, type Weights } from './weather'
 
-type Candidate = { resort: Resort; point: QueryPoint; data?: ForecastWithReport; error?: string; loading: boolean }
-const mornings = [1, 3, 5] as const
-const morningLabel = (n: number) => n === 1 ? t('明早', 'Next morning') : t(`${n} 个早晨`, `${n} mornings`)
+export type Band = 'base' | 'mid' | 'top'
+export type CompareRow = { resort: Resort; point: QueryPoint; data?: ForecastWithReport; error?: string; loading: boolean }
 
-export function Comparison({ candidates, selected, onToggle, weights, model, setModel, units, hidden, now }: {
-  now: number
-  hidden: string[]
-  candidates: Candidate[]
-  selected: string[]
-  onToggle: (id: string) => void
+const metrics: Record<Metric, { name: string; hint: string }> = {
+  snow: { name: t('降雪', 'Snowfall'), hint: t('每日降雪量，合计列为窗口内总量。', 'Daily snowfall; the total column sums the window.') },
+  powder: { name: t('早晨粉雪', 'Powder mornings'), hint: t('前一晚 18:00 至当天 06:00 的降雪，按各雪场当地时间；颜色越深雪越多。', 'Snow from 6 pm to 6 am before each morning, local time; darker means more.') },
+  quality: { name: t('雪质 / 雨', 'Quality / rain'), hint: t('按雪质着色，橙色是雨、紫色是湿雪；合计列为评分（极好 3、好 2、少量 1、湿雪 −1、雨 −2）。看山脚是否下雨就用这个。', 'Coloured by snow quality: orange is rain, purple is wet snow. The total is a score (excellent 3, good 2, light 1, wet −1, rain −2). Use it with Base to spot rain at the bottom.') },
+  temp: { name: t('最高温', 'High temp'), hint: t('每日最高气温，蓝色低于 0°、红色高于 0°；合计列为均值，默认最冷排前。', 'Daily high; blue below freezing, red above. The total is the mean, coldest first.') },
+  wind: { name: t('阵风', 'Gusts'), hint: t('每日最大阵风，合计列为窗口内最大值，默认最平静排前；60 km/h 以上缆车常停。', 'Daily max gust; the total is the window maximum, calmest first. Lifts often hold above 60 km/h.') },
+}
+const windows = {
+  next3: [t('未来 3 天', 'Next 3 days'), 0, 2],
+  next7: [t('未来 7 天', 'Next 7 days'), 0, 6],
+  next14: [t('未来 14 天', 'Next 14 days'), 0, 13],
+  past7: [t('过去 7 天', 'Past 7 days'), -7, -1],
+  around: [t('前后一周', 'Past + next week'), -7, 6],
+} as const
+type Window = keyof typeof windows
+const bands: Record<Band, string> = { base: t('山脚', 'Base'), mid: t('山腰', 'Mid'), top: t('山顶', 'Top') }
+const weekday = new Intl.DateTimeFormat(en ? 'en-US' : 'zh-CN', { weekday: 'short' })
+const mix = (color: string, share: number) => ({ background: `color-mix(in oklab, ${color} ${Math.round(share * 100)}%, #fff)`, color: share > .55 ? '#fff' : undefined })
+
+function paint(metric: Metric, c: Cell): CSSProperties | undefined {
+  if (c.value === null && !c.grade) return undefined
+  if (metric === 'quality') return c.grade === 'none' || c.grade === 'unknown' ? undefined : { background: gradeColors[c.grade!], color: c.grade === 'light' ? undefined : '#fff' }
+  const v = c.value!
+  if (metric === 'snow' || metric === 'powder') return v < .1 ? undefined : mix('#0e4591', Math.min(1, Math.sqrt(v / 30)))
+  if (metric === 'temp') return mix(v < 0 ? '#1559b7' : '#c4502a', Math.min(.85, Math.abs(v) / 12))
+  return mix('#5b3f8c', Math.min(1, v / 80))
+}
+
+function label(metric: Metric, c: Cell, units: Units) {
+  if (c.value === null) return c.grade === 'rain' ? t('雨', 'R') : ''
+  if (metric === 'temp') return String(Math.round(Number(temp(c.value, units))))
+  if (metric === 'wind') return String(Math.round(Number(wind(c.value, units))))
+  if (c.value < .1) return metric === 'quality' && c.grade === 'rain' ? t('雨', 'R') : ''
+  return snow(c.value, units.snow)
+}
+
+function describe(metric: Metric, c: Cell, units: Units) {
+  const grade = c.grade ? ` · ${snowGrades[c.grade].name}` : ''
+  if (c.value === null) return `${t('缺失', 'missing')}${grade}`
+  if (metric === 'temp') return `${temp(c.low ?? null, units)} ${t('至', 'to')} ${temp(c.value, units)} ${units.temperature}`
+  if (metric === 'wind') return `${wind(c.value, units)} ${units.wind}`
+  return `${snow(c.value, units.snow)} ${units.snow}${grade}`
+}
+
+function summaryLabel(metric: Metric, n: number | null, units: Units) {
+  if (n === null) return '—'
+  if (metric === 'quality') return n > 0 ? `+${n}` : String(n)
+  if (metric === 'temp') return `${Math.round(Number(temp(n, units)))}°`
+  if (metric === 'wind') return String(Math.round(Number(wind(n, units))))
+  return snow(n, units.snow)
+}
+
+export function Comparison({ rows, all, favorites, limit, band, setBand, onAdd, onRemove, onOpen, weights, hidden, model, setModel, units, now }: {
+  rows: CompareRow[]
+  all: Resort[]
+  favorites: string[]
+  limit: number
+  band: Band
+  setBand: (band: Band) => void
+  onAdd: (ids: string[]) => void
+  onRemove: (id: string) => void
+  onOpen: (id: string) => void
   weights: Weights
+  hidden: string[]
   model: string
   setModel: (model: string) => void
   units: Units
+  now: number
 }) {
-  const comparing = candidates.filter(({ resort }) => selected.includes(resort.id))
-  const enough = comparing.length >= 2
-  const loading = comparing.some(candidate => candidate.loading)
-  const [nightCount, setNightCount] = useState<number | null>(null)
-  const daily = compareForecasts(comparing.map(candidate => candidate.data), model)
-  const overnight = compareNights(comparing.map(candidate => candidate.data), model, nightCount ?? 1, now)
-  const dates = nightCount === null ? daily.dates : overnight.mornings.map(m => m.join('/'))
-  const { columns } = nightCount === null ? daily : overnight
-
-  const options = models.filter(m => m.id === model || !hidden.includes(m.id) && comparing.some(({ data }) => data && total(data, m.id) !== null))
+  const [metric, setMetricState] = useState<Metric>('snow')
+  const [range, setRange] = useState<Window>('next7')
+  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'summary', asc: false })
+  const setMetric = (m: Metric) => { setMetricState(m); setSort({ key: 'summary', asc: ascending[m] }) }
+  const [, from, to] = windows[range]
+  const offsets = Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  const ids = rows.map(r => r.resort.id)
+  const missing = favorites.filter(id => !ids.includes(id))
+  const computed = rows.map(row => {
+    const cells = row.data ? offsets.map(o => cell(row.data!, metric, model, o)) : []
+    return { ...row, cells, summary: row.data ? summarize(metric, cells) : null }
+  })
+  const sorted = sortRows(computed, metric, sort.key, sort.asc, offsets)
+  const sortBy = (key: SortKey) => setSort(s => s.key === key ? { key, asc: !s.asc } : { key, asc: ascending[metric] })
+  const ariaSort = (key: SortKey) => sort.key === key ? sort.asc ? 'ascending' : 'descending' : undefined
+  const arrow = (key: SortKey) => sort.key === key ? sort.asc ? ' ↑' : ' ↓' : ''
+  const head = (o: number) => {
+    const d = new Date(now + o * 86400000)
+    return <><b>{d.getMonth() + 1}/{d.getDate()}</b><small>{o === 0 ? t('今天', 'Today') : weekday.format(d)}</small></>
+  }
+  const unit = metric === 'temp' ? units.temperature : metric === 'wind' ? units.wind : metric === 'quality' ? t('评分', 'score') : units.snow
+  const summaryName = metric === 'temp' ? t('均值', 'Mean') : metric === 'wind' ? t('最大', 'Max') : metric === 'quality' ? t('评分', 'Score') : t('合计', 'Total')
+  const options = models.filter(m => m.id === model || !hidden.includes(m.id))
 
   return <section className="detail compare">
-    <fieldset className="compare-picker">
-      <legend>{t('选择收藏雪场（2–5 个）', 'Choose favorite resorts (2–5)')}</legend>
-      {candidates.map(({ resort }) => {
-        const checked = selected.includes(resort.id)
-        return <label key={resort.id}>
-          <input type="checkbox" checked={checked} disabled={!checked && comparing.length === 5} onChange={() => onToggle(resort.id)} />
-          {resort.name}
-        </label>
-      })}
-      <span role="status">{t('已选', 'Selected')} {comparing.length}/5</span>
-    </fieldset>
-    {enough ? <>
-      <div className="controls compare-controls">
-        <div className="mode-switch" role="group" aria-label={t('对比时段', 'Comparison window')}>
-          <button aria-pressed={nightCount === null} onClick={() => setNightCount(null)}>{t('按日', 'Daily')}</button>
-          {mornings.map(n => <button key={n} aria-pressed={nightCount === n} onClick={() => setNightCount(n)}>{morningLabel(n)}</button>)}
-        </div>
-        <label>{t('预报模型', 'Forecast model')} <select value={model} onChange={e => setModel(e.target.value)}>{[weighted, ...options].map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
-      </div>
-      {loading ? <p role="status" className="empty">{t('正在获取所选雪场的预报…', 'Loading forecasts for the selected resorts…')}</p> : <>
-        {dates.length > 0
-          ? <p className="compare-window">{nightCount === null
-            ? <><strong>{dates[0]} {t('至', 'to')} {dates.at(-1)}</strong> · {t(`${dates.length} 天`, `${dates.length} day${dates.length > 1 ? 's' : ''}`)}</>
-            : <><strong>{morningLabel(nightCount)}</strong> · {t('前一晚 18:00 至早晨 06:00 降雪，按各雪场当地时间', 'Snow from 6 pm to 6 am, local time at each resort')}</>}</p>
-          : <p role="status">{t('暂无共同可用日期。', 'No dates are available for all resorts.')}</p>}
-        <div className="table-scroll" tabIndex={0} role="region" aria-label={t('收藏雪场对比，可横向滚动', 'Resort comparison, scrolls horizontally')}>
-          <table>
-            <thead><tr><th scope="col">{t('雪场', 'Resort')}</th>{columns.map(({ index }) => {
-              const { resort, point } = comparing[index]
-              return <th scope="col" key={resort.id}>
-                {resort.name}
-                <span>{point.name}</span>
-                <span>{t('查询海拔', 'Elevation')} {elevationLabel(point, units)}</span>
-                
-                <button className="compare-remove" aria-label={`${t('移除', 'Remove')} ${resort.name}`} onClick={() => onToggle(resort.id)}>{t('移除', 'Remove')}</button>
-              </th>
-            })}</tr></thead>
-            <tbody>
-              <tr><th scope="row">{nightCount === null ? t('累计降雪', 'Total snow') : t('过夜降雪合计', 'Overnight total')} ({units.snow})</th>{columns.map(({ index, total, rank, agreement }) => (
-                <td key={comparing[index].resort.id}>{comparing[index].error
-                  ? <span className="error">{comparing[index].error} · {t('未排名', 'unranked')}</span>
-                  : <>{rank === null ? dates.length ? t('数据缺失 · 未排名', 'Missing data · unranked') : t('无共同日期 · 未排名', 'No shared dates · unranked') : t(`第 ${rank} 名 · ${snow(total, units.snow)}`, `#${rank} · ${snow(total, units.snow)}`)}{comparing[index].data && dates.length > 0 && <span><AgreementTag a={agreement} /></span>}</>}</td>
-              ))}</tr>
-              {nightCount === null ? daily.dates.map((date, i) => <tr key={date}>
-                <th scope="row">{date}</th>
-                {daily.columns.map(({ index, days }) => <td key={comparing[index].resort.id}>
-                  <span>{t('降雪', 'Snow')} {days[i].snow === null ? t('缺失', 'missing') : `${snow(days[i].snow, units.snow)} ${units.snow}`}</span>
-                  {comparing[index].data && <span><AgreementTag a={days[i].agreement} /></span>}
-                  <span>{t('气温', 'Temp')} {days[i].low === null ? t('缺失', 'missing') : `${temp(days[i].low, units)} ${units.temperature}`} {t('至', 'to')} {days[i].high === null ? t('缺失', 'missing') : `${temp(days[i].high, units)} ${units.temperature}`}</span>
-                  <span>{t('阵风', 'Gusts')} {days[i].gust === null ? t('缺失', 'missing') : `${wind(days[i].gust, units)} ${units.wind}`}</span>
-                </td>)}
-              </tr>) : overnight.mornings.map((dates, i) => <tr key={i}>
-                <th scope="row">{dates.length === 1 ? <>{dates[0]}<span>{t('早晨', 'morning')}</span></> : t(`第 ${i + 1} 个早晨`, `Morning ${i + 1}`)}</th>
-                {overnight.columns.map(({ index, nights }) => {
-                  const night = nights[i]
-                  if (!night) return <td key={comparing[index].resort.id}>{t('缺失', 'missing')}</td>
-                  return <td key={comparing[index].resort.id}>
-                    {overnight.mornings[i].length > 1 && <span>{night.morning} {t('早晨', 'morning')}</span>}
-                    <span>{t('降雪', 'Snow')} {night.snow === null ? t('缺失', 'missing') : `${snow(night.snow, units.snow)} ${units.snow}`}</span>
-                    <span><AgreementTag a={night.agreement} /></span>
-                    <span><span className={`grade grade-${night.grade.grade}`} title={snowGrades[night.grade.grade].rule}>{snowGrades[night.grade.grade].name}{night.grade.wetBefore && (night.grade.grade === 'light' || night.grade.grade === 'good') && <small> · {t('白天偏湿', 'wet day before')}</small>}</span></span>
-                    {night.hours !== 12 && <span className="muted">{t(`夏令时调整，${night.hours} 小时`, `Daylight saving change, ${night.hours} hours`)}</span>}
-                  </td>
-                })}
-              </tr>)}
-            </tbody>
-          </table>
-        </div>
-        <p className="muted">{agreementNote}</p>
-        {model === weighted.id && <p className="muted">{t('加权综合', 'Weighted blend')} = {weightLabel(weights)} · <a href="#settings">{t('修改权重', 'Edit weights')}</a></p>}
-      </>}
-    </> : <p className="empty">{candidates.length < 2 ? t('请先收藏至少两个雪场。', 'Favorite at least two resorts first.') : t('请选择至少两个收藏雪场开始对比。', 'Choose at least two favorite resorts to compare.')}</p>}
+    <div className="compare-bar">
+      <ResortSearch resorts={all} favorites={ids} placeholder={t('添加雪场到对比', 'Add a resort to compare')} onSelect={id => onAdd([id])} />
+      {missing.length > 0 && rows.length < limit && <button onClick={() => onAdd(missing)}>{t(`加入我的雪场（${missing.length}）`, `Add my resorts (${missing.length})`)}</button>}
+      <span className="muted">{rows.length}/{limit}</span>
+    </div>
+    <div className="controls compare-controls">
+      <div className="mode-switch" role="group" aria-label={t('对比模式', 'Comparison mode')}>{(Object.keys(metrics) as Metric[]).map(m => <button key={m} aria-pressed={metric === m} onClick={() => setMetric(m)}>{metrics[m].name}</button>)}</div>
+      <div className="mode-switch" role="group" aria-label={t('海拔', 'Elevation')}>{(Object.keys(bands) as Band[]).map(b => <button key={b} aria-pressed={band === b} onClick={() => setBand(b)}>{bands[b]}</button>)}</div>
+      <div className="mode-switch" role="group" aria-label={t('时间窗口', 'Window')}>{(Object.keys(windows) as Window[]).map(w => <button key={w} aria-pressed={range === w} onClick={() => setRange(w)}>{windows[w][0]}</button>)}</div>
+      <label>{t('模型', 'Model')} <select value={model} onChange={e => setModel(e.target.value)}>{[weighted, ...options].map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+    </div>
+    <p className="compare-window">{metrics[metric].hint} {t('单位：', 'Unit: ')}{unit} · {bands[band]}{t('预报', ' forecast')}</p>
+    {rows.length ? <div className="table-scroll" tabIndex={0} role="region" aria-label={t('雪场热力图，可横向滚动', 'Resort heatmap, scrolls horizontally')}>
+      <table className="heatmap">
+        <thead><tr>
+          <th scope="col" className="heat-name">{t('雪场', 'Resort')}</th>
+          <th scope="col" aria-sort={ariaSort('summary')} className="heat-summary"><button onClick={() => sortBy('summary')}>{summaryName}{arrow('summary')}</button></th>
+          {offsets.map(o => <th scope="col" key={o} aria-sort={ariaSort(o)} className={o === 0 ? 'today' : o < 0 ? 'past' : undefined}><button onClick={() => sortBy(o)}>{head(o)}{arrow(o)}</button></th>)}
+        </tr></thead>
+        <tbody>{sorted.map(({ resort, point, error, loading, cells, summary }) => <tr key={resort.id}>
+          <th scope="row" className="heat-name">
+            <button className="heat-open" onClick={() => onOpen(resort.id)}>{resort.name}</button>
+            <small>{point.kind === band ? '' : `${bands[band]}${t('无数据，用', ' n/a, using')} `}{elevationLabel(point, units)}</small>
+            <button className="heat-remove" aria-label={`${t('移除', 'Remove')} ${resort.name}`} onClick={() => onRemove(resort.id)}>×</button>
+          </th>
+          {error ? <td colSpan={offsets.length + 1} className="error">{error}</td>
+            : loading || !cells.length ? <td colSpan={offsets.length + 1} className="muted">{t('正在获取预报…', 'Loading forecast…')}</td>
+            : <><td className="heat-summary">{summaryLabel(metric, summary, units)}</td>
+              {cells.map((c, i) => <td key={offsets[i]} className={offsets[i] === 0 ? 'today' : undefined} style={paint(metric, c)} title={`${resort.name} · ${describe(metric, c, units)}`}>{label(metric, c, units)}</td>)}</>}
+        </tr>)}</tbody>
+      </table>
+    </div> : <p className="empty">{t('对比清单为空。用上方搜索添加雪场，或一键加入我的雪场。', 'The comparison list is empty. Add resorts with the search above, or add your resorts in one click.')}</p>}
+    {metric === 'quality' && <p className="heat-legend">{(['light', 'good', 'excellent', 'wet', 'rain'] as const).map(g => <span key={g}><i style={{ background: gradeColors[g] }} />{snowGrades[g].name}</span>)}</p>}
+    {model === weighted.id && <p className="muted">{t('加权综合', 'Weighted blend')} = {weightLabel(weights)} · <a href="#settings">{t('修改权重', 'Edit weights')}</a></p>}
   </section>
 }

@@ -155,7 +155,7 @@ test('catalog caches only fresh forecasts and rechecks age and local date on fal
   await checkError(await request(point), 502, unavailable)
 })
 
-test('tracked points require the bearer secret and expand distinct catalog favorites', async t => {
+test('tracked points require the bearer secret and expand distinct catalog favorites and compared resorts', async t => {
   const { env, db, request } = setup(t)
   Object.defineProperty(crypto.subtle, 'timingSafeEqual', { value: timingSafeEqual, configurable: true })
   t.after(() => Reflect.deleteProperty(crypto.subtle, 'timingSafeEqual'))
@@ -175,7 +175,7 @@ test('tracked points require the bearer secret and expand distinct catalog favor
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { catalog: 'fixture-digest', points: ['alta-base', 'alta-top', 'stowe-base'] })
   assert.equal(response.headers.get('cache-control'), 'no-store')
-  assert.deepEqual(env.DB.prepare.mock.calls[0].arguments, ['SELECT DISTINCT resort_id FROM user_favorites'])
+  assert.deepEqual(env.DB.prepare.mock.calls[0].arguments, ['SELECT resort_id FROM user_favorites UNION SELECT value FROM user_settings, json_each(user_settings.compare)'])
 })
 
 test('Station observation routes forward to the backend', async t => {

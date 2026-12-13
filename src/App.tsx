@@ -4,7 +4,8 @@ import { dailyReport, defaultRange, defaultWeights, forecast, forecastExpired, r
 import { ForecastView, ModeSwitch, ReportTile, SnowTotals } from './Forecast'
 import { Observations } from './ResortObservations'
 import { observationStations, useObservations } from './observations'
-import { Comparison } from './Comparison'
+import { Comparison, type Band } from './Comparison'
+import { compareLimit, readCompare, saveCompare } from './compareList'
 import { elevationLabel, queryBlockReason } from './catalog'
 import { ResortSearch } from './ResortSearch'
 import { readFavorites, saveFavorites } from './favorites'
@@ -47,7 +48,11 @@ function App() {
   const [selected, setSelected] = useState(favoriteState.ids[0] ?? '')
   const [pointIds, setPointIds] = useState<Record<string, string>>({})
   const pointFor = (r: typeof resorts[number]) => r.points.find(p => p.id === pointIds[r.id]) ?? r.points.find(p => !queryBlockReason(r, p)) ?? r.points[0]
-  const [comparisonIds, setComparisonIds] = useState(() => favorites.slice(0, 5))
+  const [compareState, setCompareState] = useState(() => ({ ids: readCompare(storage, idsOf(custom), favoriteState.ids), error: null as string | null }))
+  const compareIds = compareState.ids
+  const setCompare = (ids: string[]) => setCompareState({ ids, error: saveCompare(ids, storage) })
+  const [band, setBand] = useState<Band>('base')
+  const comparePoint = (r: typeof resorts[number]) => r.points.find(p => p.kind === band && !queryBlockReason(r, p)) ?? r.points.find(p => p.kind !== 'reference' && !queryBlockReason(r, p)) ?? r.points[0]
   const [comparisonModel, setComparisonModel] = useState(weighted.id)
   const [mode, setMode] = useState<Mode>('simple')
   const [weightState, setWeightState] = useState(() => {
@@ -78,7 +83,7 @@ function App() {
     setUnits(validUnits(data.units) ? data.units : metric)
     setChartLayers(validChartLayers(data.chartLayers) ? data.chartLayers : defaultChartLayers)
     setRange(validForecastRange(data.forecastRange) ? data.forecastRange : defaultRange)
-    setComparisonIds(next.slice(0, 5))
+    setCompare(data.compare.filter(id => ids.has(id)).slice(0, compareLimit))
     setSelected(prev => ids.has(prev) ? prev : next[0] ?? '')
   }
   useEffect(() => {
@@ -90,10 +95,10 @@ function App() {
   }, [])
   useEffect(() => {
     if (!account) return
-    const data = { favorites, customLocations: custom, weights: weightState.weights, hidden: weightState.hidden, units, chartLayers, forecastRange: range }
+    const data = { favorites, compare: compareIds, customLocations: custom, weights: weightState.weights, hidden: weightState.hidden, units, chartLayers, forecastRange: range }
     const timer = setTimeout(() => { saving.current = saving.current.then(() => saveUserData(data)).then(setAccountError) }, 600)
     return () => clearTimeout(timer)
-  }, [account, favorites, custom, weightState.weights, weightState.hidden, units, chartLayers, range])
+  }, [account, favorites, compareIds, custom, weightState.weights, weightState.hidden, units, chartLayers, range])
   const navigate = (next: View) => {
     window.location.hash = next
     setView(next)
@@ -123,8 +128,8 @@ function App() {
   const point = pointFor(resort)
   const key = `${resort.id}-${point.id}`
   const blocked = queryBlockReason(resort, point)
-  const queryKeys = [...new Set([resort.id, ...favorites])].sort().map(id => { const r = byId.get(id)!; return `${id}:${pointFor(r).id}` }).join('|')
-  const requestKey = `${revision}:${queryKeys}`
+  const queryKeys = [...new Set([...[resort.id, ...favorites].map(id => { const r = byId.get(id)!; return `${id}:${pointFor(r).id}` }), ...(view === 'compare' ? compareIds.map(id => { const r = byId.get(id)!; return `${id}:${comparePoint(r).id}` }) : [])])].sort().join('|')
+  const requestKey = `${revision}`
   const [request, setRequest] = useState({ key: requestKey })
   if (request.key !== requestKey) setRequest({ key: requestKey })
   const pending = (k: string) => results[k]?.request !== request
@@ -139,16 +144,20 @@ function App() {
   const expired = queryKeys.split('|').some(entry => { const data = results[entry.replace(':', '-')]?.data; return !!data && forecastExpired(data, now) })
   const [wasExpired, setWasExpired] = useState(expired)
   if (expired !== wasExpired) { setWasExpired(expired); if (expired) setRevision(r => r + 1) }
+  const resultsRef = useRef(results)
+  useEffect(() => { resultsRef.current = results })
   useEffect(() => {
     const controller = new AbortController()
-    const queries = queryKeys.split('|').map(entry => {
+    const queries = queryKeys.split('|').filter(entry => resultsRef.current[entry.replace(':', '-')]?.request !== request).map(entry => {
       const [id, pointId] = entry.split(':')
       const r = byId.get(id)!
       const p = r.points.find(p => p.id === pointId)!
       return { r, p, k: `${id}-${pointId}` }
     }).filter(({ r, p }) => !queryBlockReason(r, p))
     for (const { r, p, k } of queries) {
-      forecast(r, p, controller.signal).then(data => {
+      const load = (attempt: number): Promise<ForecastWithReport> => forecast(r, p, controller.signal).catch(e => attempt < 3 && !controller.signal.aborted
+        ? new Promise(resolve => setTimeout(resolve, 5000 * (attempt + 1))).then(() => load(attempt + 1)) : Promise.reject(e))
+      load(0).then(data => {
         if (!controller.signal.aborted) setResults(prev => ({ ...prev, [k]: { request, data } }))
       }).catch(e => {
         if (!controller.signal.aborted) setResults(prev => ({ ...prev, [k]: { request, error: e.message } }))
@@ -159,7 +168,6 @@ function App() {
   const toggle = (id: string) => {
     const next = favorites.includes(id) ? favorites.filter(x => x !== id) : [...favorites, id]
     setFavoriteState({ ids: next, error: saveFavorites(next, storage, idsOf(custom)) })
-    if (!next.includes(id)) setComparisonIds(ids => ids.filter(value => value !== id))
   }
   const addLocation = (location: CustomLocation) => {
     const locations = [...custom, location]
@@ -174,25 +182,33 @@ function App() {
     const next = favorites.filter(x => x !== id)
     setCustomState({ locations, error: saveCustomLocations(locations, storage) })
     setFavoriteState({ ids: next, error: saveFavorites(next, storage, idsOf(locations)) })
-    setComparisonIds(ids => ids.filter(value => value !== id))
+    setCompare(compareIds.filter(value => value !== id))
     setSelected(next[0] ?? '')
   }
   const tracked = favorites.map(id => byId.get(id)!)
   return <><header className="topbar"><div className="topbar-inner"><a className="brand" href="/"><img src="/favicon.svg" alt="" />RealOpenSnow</a><nav aria-label={t('主导航', 'Main navigation')}>{(Object.keys(views) as View[]).map(name => <button aria-current={view === name ? 'page' : undefined} className={view === name ? 'active' : ''} onClick={() => navigate(name)} key={name}>{views[name]}</button>)}</nav><div className="actions"><ResortSearch resorts={allResorts} favorites={favorites} onSelect={id => { setSelected(id); setCreating(false); navigate('resorts') }} /><button onClick={() => { setCreating(true); navigate('resorts') }}>{t('自定义坐标', 'Custom location')}</button>{accountsEnabled && account !== undefined && (account ? <button className="account" title={account.email} onClick={() => signOut().then(() => setAccount(null), e => setAccountError(e.message))}>{account.name} · {t('退出', 'Sign out')}</button> : <button className="account" onClick={() => signIn().catch(e => setAccountError(e.message))}>{t('Google 登录', 'Sign in with Google')}</button>)}</div></div></header><div className="page-head"><Suspense><SnowMountain /></Suspense><div className="page-head-inner"><h1>{views[view]}</h1></div></div><main>
     {accountError && <div role="alert" className="empty error">{accountError}<button onClick={() => setAccountError(null)}>{t('关闭', 'Dismiss')}</button></div>}
     {favoriteState.error && <div role="alert" className="empty error">{favoriteState.error}<button onClick={() => setFavoriteState({ ids: favorites, error: saveFavorites(favorites, storage, idsOf(custom)) })}>{t('重试保存收藏', 'Retry saving favorites')}</button></div>}
+    {compareState.error && <div role="alert" className="empty error">{compareState.error}<button onClick={() => setCompare(compareIds)}>{t('重试保存', 'Retry saving')}</button></div>}
     {customState.error && <div role="alert" className="empty error">{customState.error}<button onClick={() => setCustomState({ locations: custom, error: saveCustomLocations(custom, storage) })}>{t('保存当前地点列表', 'Save location list')}</button></div>}
     {weightState.error && view !== 'settings' && <div role="alert" className="empty error">{weightState.error}<button onClick={() => navigate('settings')}>{t('打开设置', 'Open settings')}</button></div>}
     {view === 'settings' ? <Settings units={units} onUnits={setUnits} weights={weightState.weights} hidden={weightState.hidden} error={weightState.error} onSave={(weights, hidden) => setWeightState({ weights, hidden, error: saveSettings(weights, hidden, storage) })} /> : view === 'regions' ? <Regions units={units} /> : view === 'resorts' ? <div className="workspace"><section className="resort-list" aria-label={t('雪场列表', 'Resort list')}>{tracked.length ? tracked.map(r => { const f = active(`${r.id}-${pointFor(r).id}`).data; return <div key={r.id} className={`resort ${resort.id === r.id ? 'selected' : ''}`}><button className="resort-select" aria-pressed={resort.id === r.id} onClick={() => { setSelected(r.id); setCreating(false) }}><strong>{r.name}</strong><span>{r.region}</span><span>{elevationRange(r, units)}</span>{f && <span className="resort-snow">{t('过去 7 天', 'Past 7d')} <b>{snow(total(f.past, weighted.id), units.snow)}</b> · {t('未来 7 天', 'Next 7d')} <b>{snow(total(f, weighted.id), units.snow)}</b> {units.snow}</span>}</button><button className={`star ${favorites.includes(r.id) ? 'saved' : ''}`} aria-label={`${favorites.includes(r.id) ? t('取消收藏', 'Unfavorite') : t('收藏', 'Favorite')} ${r.name}`} onClick={() => toggle(r.id)}>{favorites.includes(r.id) ? '★' : '☆'}</button></div> }) : <p className="empty">{t('还没有收藏雪场。用右上角搜索打开雪场，再点标题旁的“添加”。', 'No favorite resorts yet. Search for a resort at the top right, then click “Add” next to its name.')}</p>}</section>{creating ? <CustomLocationForm onAdd={addLocation} onCancel={() => setCreating(false)} /> : !byId.has(selected) ? <section className="detail"><p role="status" className="empty">{t('收藏后可在这里查看雪场详情。', 'Favorite a resort to see its details here.')}</p></section> : <section className="detail"><div className="detail-header"><div className="detail-title"><h2>{resort.name}</h2><button className={`title-star ${favorites.includes(resort.id) ? 'saved' : ''}`} aria-pressed={favorites.includes(resort.id)} aria-label={`${favorites.includes(resort.id) ? t('取消收藏', 'Unfavorite') : t('收藏', 'Favorite')} ${resort.name}`} title={favorites.includes(resort.id) ? t('从我的雪场移除', 'Remove from my resorts') : t('添加到我的雪场', 'Add to my resorts')} onClick={() => toggle(resort.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" /></svg><span>{favorites.includes(resort.id) ? t('已添加', 'Added') : t('添加', 'Add')}</span></button></div><div className="controls"><ModeSwitch mode={mode} setMode={setMode} /><label>{t('海拔', 'Elevation')} <select aria-label={t('海拔', 'Elevation')} value={point.id} onChange={e => setPointIds(prev => ({ ...prev, [resort.id]: e.target.value }))}>{resort.points.map(p => <option key={p.id} value={p.id}>{p.name} · {elevationLabel(p, units)}</option>)}</select></label>{resort.custom && <button onClick={() => { if (window.confirm(t(`删除自定义地点“${resort.name}”？`, `Delete custom location “${resort.name}”?`))) removeLocation(resort.id) }}>{t('删除地点', 'Delete location')}</button>}</div></div>{(!resort.custom || (data && mode === 'simple')) && <Observations resort={resort} result={observed} units={units} now={now}>{data && mode === 'simple' && <SnowTotals data={data} days={range} units={units} />}</Observations>}{blocked ? <p role="status" className="empty">{blocked}</p> : error ? <div role="alert" className="empty error">{error}</div> : data ? <ForecastView data={data} observed={observationStations[resort.id] ? observedDaily : undefined} observedTemps={observedTemps} observedWinds={observedWinds} days={range} onDays={setRange} units={units} mode={mode} layers={chartLayers} onLayers={setChartLayers} id={`forecast-${resort.id}-${point.id}`} /> : <p role="status" className="empty">{t('正在获取预报…', 'Loading forecast…')}</p>}</section>}</div> : view === 'compare' ? <Comparison
-      candidates={tracked.map(r => {
-        const point = pointFor(r)
+      rows={compareIds.map(id => {
+        const r = byId.get(id)!
+        const point = comparePoint(r)
         const k = `${r.id}-${point.id}`
         const blocked = queryBlockReason(r, point)
         const result = active(k)
         return { resort: r, point, data: result.data, error: blocked || result.error, loading: !blocked && pending(k) }
       })}
-      selected={comparisonIds}
-      onToggle={id => setComparisonIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : ids.length < 5 ? [...ids, id] : ids)}
+      all={allResorts}
+      favorites={favorites}
+      limit={compareLimit}
+      band={band}
+      setBand={setBand}
+      onAdd={ids => setCompare([...compareIds, ...ids.filter(id => !compareIds.includes(id))].slice(0, compareLimit))}
+      onRemove={id => setCompare(compareIds.filter(value => value !== id))}
+      onOpen={id => { setSelected(id); setCreating(false); navigate('resorts') }}
       weights={weightState.weights}
       hidden={weightState.hidden}
       model={comparisonModel}

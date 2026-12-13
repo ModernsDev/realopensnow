@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from 'react'
 import { defaultChartLayers, type ChartLayers } from './chartLayers'
 import { elevation, temp, wind, type Units } from './units'
 import { TimelinePicker } from './PeriodPicker'
-import { snowGrades, snowLevel, snowQuality, type SnowGrade } from './snowQuality'
+import { gradeColors, snowGrades, snowLevel, snowQuality, type SnowGrade } from './snowQuality'
 import type { DayTemp, DayWind } from './observations'
 const statuses: Record<string, string> = { 数据完整: 'complete', 部分缺失: 'partly missing', 不可用: 'unavailable' }
 const statusLabel = (s: string) => en ? statuses[s] ?? s : s
@@ -65,7 +65,6 @@ const parts: DayPart[] = ['day', 'night']
 const partName = { day: t('白天', 'Day'), night: t('夜间', 'Night') }
 type Row = { key: string; date: string; part?: DayPart; f: DailySeries; j: number; className?: string; past: boolean }
 const periodIndex = (f: PeriodSeries, date: string, part: DayPart) => f.dates.indexOf(`${date}-${part}`)
-const gradeColors: Record<SnowGrade, string> = { unknown: '#c9d2da', none: '#c9d2da', light: '#9cc0ef', good: '#3d7fe0', excellent: '#1d4fa8', wet: '#8a5cc4', rain: '#e08a2e' }
 type Tip = { x: number; y: number; f: DailySeries; j: number; label: string; past: boolean }
 function ChartTip({ tip, units }: { tip: Tip; units: Units }) {
   const { f, j } = tip

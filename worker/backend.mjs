@@ -11,7 +11,7 @@ export async function trackedPoints(request, env) {
   if (!env.WORKER_SECRET) return new Response(null, { status: 503, headers: noStore })
   const [actual, expected] = await Promise.all([digest(request.headers.get('authorization') ?? ''), digest(`Bearer ${env.WORKER_SECRET}`)])
   if (!crypto.subtle.timingSafeEqual(actual, expected)) return new Response(null, { status: 401, headers: noStore })
-  const { results } = await env.DB.prepare('SELECT DISTINCT resort_id FROM user_favorites').all()
+  const { results } = await env.DB.prepare('SELECT resort_id FROM user_favorites UNION SELECT value FROM user_settings, json_each(user_settings.compare)').all()
   const points = new Set(results.flatMap(({ resort_id }) => Object.hasOwn(catalog.resorts, resort_id) ? catalog.resorts[resort_id] : []))
   return Response.json({ catalog: catalog.digest, points: [...points].sort() }, { headers: noStore })
 }

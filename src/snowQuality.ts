@@ -13,6 +13,8 @@ export const snowGrades: Record<SnowGrade, { name: string; rule: string }> = {
   rain: { name: t('雨', 'Rain'), rule: t('降雨量至少为 1 mm，且不低于降雪的水当量（每 0.7 cm 雪折合 1 mm 水）。', "Rain at least 1 mm and no less than the snow's water equivalent (0.7 cm of snow per 1 mm of water).") },
 }
 
+export const gradeColors: Record<SnowGrade, string> = { unknown: '#c9d2da', none: '#c9d2da', light: '#9cc0ef', good: '#3d7fe0', excellent: '#1d4fa8', wet: '#8a5cc4', rain: '#e08a2e' }
+
 export function snowQuality(f: DailySeries, i: number): { grade: SnowGrade; wetBefore: boolean } {
   const previous = i > 0 ? snowQuality(f, i - 1).grade : undefined
   const wetBefore = previous === 'rain' || previous === 'wet'

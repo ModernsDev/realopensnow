@@ -2,7 +2,7 @@ import { t } from './i18n'
 import { useId, useState, type KeyboardEvent } from 'react'
 import { searchResorts, type Resort } from './catalog'
 
-export function ResortSearch({ resorts, favorites, onSelect }: { resorts: Resort[]; favorites: string[]; onSelect: (id: string) => void }) {
+export function ResortSearch({ resorts, favorites, onSelect, placeholder = t('搜索雪场，回车打开', 'Search resorts, Enter to open') }: { resorts: Resort[]; favorites: string[]; onSelect: (id: string) => void; placeholder?: string }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -29,7 +29,7 @@ export function ResortSearch({ resorts, favorites, onSelect }: { resorts: Resort
     }
   }
   return <div className="search">
-    <input role="combobox" aria-label={t('搜索雪场', 'Search resorts')} placeholder={t('搜索雪场，回车打开', 'Search resorts, Enter to open')} value={query} autoComplete="off"
+    <input role="combobox" aria-label={t('搜索雪场', 'Search resorts')} placeholder={placeholder} value={query} autoComplete="off"
       aria-expanded={shown} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={shown && suggestions.length ? `${id}-${index}` : undefined}
       onChange={e => { setQuery(e.target.value); setActive(0); setOpen(true) }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown} />
     {shown && <ul id={`${id}-list`} role="listbox" aria-label={t('匹配的雪场', 'Matching resorts')} className="suggestions">

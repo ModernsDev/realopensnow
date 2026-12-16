@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ikon Full 跨年滑雪报告 · RealOpenSnow</title>
+<style>
+* { box-sizing: border-box }
+html { background: #edf3f7; color: #17334a; font: 16px/1.7 system-ui, "PingFang SC", sans-serif }
+html[lang="en"] [lang="zh"], html[lang="zh-CN"] [lang="en"] { display: none }
+body { max-width: 940px; margin: auto; padding: 0 20px 56px }
+nav, nav div, header p { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap }
+nav { padding: 18px 0; font-size: 14px }
+button { font: inherit; border: 0; background: none; padding: 5px 0; cursor: pointer }
+button, a { color: #165a98; text-underline-offset: 3px; text-decoration-color: #abc4d5 }
+button:hover, a:hover { text-decoration: underline; text-decoration-color: currentColor }
+article { background: white; padding: 48px 7% 54px; box-shadow: 0 8px 32px #2246590d }
+header { border-top: 4px solid #184e79; border-bottom: 1px solid #a7bccc; padding-bottom: 16px }
+header p { font-size: 14px; color: #435f76; margin: 12px 0 }
+header strong { letter-spacing: .08em; color: #184e79 }
+h1, h2, h3 { line-height: 1.32; text-wrap: balance }
+h1 { font: 700 clamp(28px,4vw,40px)/1.3 Georgia, "Songti SC", serif; margin: 26px 0 4px }
+h2 { margin: 30px 0 12px; font-size: 21px }
+h3 { font-size: 18px; margin: 20px 0 6px }
+p { margin: 8px 0 }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin: 0 }
+dt { color: #405e76; font-weight: 600 }
+dd { margin: 0 }
+table { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; line-height: 1.4 }
+td, th { text-align: right; padding: 9px 8px; border-bottom: 1px solid #dce5ec }
+th:first-child { text-align: left }
+thead { background: #ebf3f8; font-size: 13px; color: #30526c }
+tbody th { font-weight: 600 }
+tbody th a { text-decoration: none }
+tbody tr:hover { background: #f3f8fb }
+td a { color: inherit }
+small, .note, footer { color: #476279; font-weight: 400; font-size: 14px }
+.note { margin-top: 12px }
+footer { margin-top: 26px; border-top: 1px solid #a7bccc }
+footer h2 { margin-top: 18px; font-size: 17px }
+.route b { display: inline-block; min-width: 100px; color: #42617a; font-variant-numeric: tabular-nums; font-weight: 500 }
+.route p { margin: 3px 0 }
+.mobile { display: none }
+@media screen and (max-width: 680px) {
+  html { font-size: 15px; background: white }
+  body { padding: 0 14px 28px }
+  article { padding: 0; box-shadow: none }
+  nav, nav div { gap: 10px; font-size: 13px }
+  dl { display: block }
+  dt { margin-top: 10px }
+  td, th { padding: 8px 3px }
+  table { font-size: 13px }
+  thead, small { font-size: 11px }
+  tr > :last-child { display: none }
+  .mobile { display: block }
+  .route b { display: block }
+  table { overflow-wrap: anywhere; table-layout: fixed }
+  th:first-child { width: 32% }
+}
+@page { size: A4; margin: 15mm 17mm }
+@media print {
+  html { font: 10pt/1.45 system-ui, sans-serif; background: white }
+  body, article { padding: 0; margin: 0; box-shadow: none }
+  nav { display: none }
+  h1 { font-size: 23pt; margin: 12pt 0 0 }
+  h2 { margin: 13pt 0 6pt; font-size: 14pt }
+  h3 { font-size: 12pt }
+  header { padding-bottom: 4pt }
+  td, th { padding: 3pt 4pt }
+  .note { margin: 5pt 0; line-height: 1.35 }
+  dl { row-gap: 3pt }
+  header p, table, .note, footer, thead, small { font-size: 9pt }
+  a { text-decoration: none; color: inherit }
+  .routes { break-before: page }
+  .route p { margin: 5pt 0 }
+  h2, h3 { break-after: avoid }
+  tr, .route { break-inside: avoid }
+}
+</style>
+</head>
+<body>
+<nav>
+  <a href="/#reports">← <span lang="zh">专题报告</span><span lang="en">Reports</span></a>
+  <div><button id="language">English</button><button id="units">cm → in</button><button onclick="window.print()"><span lang="zh">打印 / 存为 PDF</span><span lang="en">Print / Save PDF</span></button></div>
+</nav>
+<article>
+<header>
+  <p><strong>RealOpenSnow</strong><time datetime="2026-12-15"><span lang="zh">报告日期 2026 年 12 月 15 日</span><span lang="en">Issued December 15, 2026</span></time></p>
+  <h1><span lang="zh">Ikon Full 跨年滑雪报告</span><span lang="en">Ikon Full holiday snow report</span></h1>
+  <div><span lang="zh">美西与加西雪况及转场建议</span><span lang="en">Snow conditions and route choices in the western US and Canada</span></div>
+</header>
+<section>
+<h2><span lang="zh">选场前提</span><span lang="en">Scope and assumptions</span></h2>
+<dl>
+  <dt><span lang="zh">出行日期</span><span lang="en">Dates</span></dt>
+  <dd><span lang="zh">2026 年 12 月 23 日至 2027 年 1 月 4 日，共 13 天，含抵达和返程。</span><span lang="en">December 23, 2026 through January 4, 2027. The 13 days include arrival and departure.</span></dd>
+  <dt><span lang="zh">通票</span><span lang="en">Pass</span></dt>
+  <dd><span lang="zh">只选 2026/27 Ikon Full 覆盖的雪场，假设各场剩余天数足够，全程无需另购雪票。Alta 仅限双板，单板可改滑 Snowbird。</span><span lang="en">Only resorts covered by the 2026/27 Ikon Full Pass are considered. Each plan assumes enough days remain to avoid buying lift tickets. Alta is skiers only. Snowboarders can use Snowbird instead.</span></dd>
+  <dt><span lang="zh">区域</span><span lang="en">Geography</span></dt>
+  <dd><span lang="zh">比较美西与加西 12 座雪场。排除加州和太平洋西北地区（本报告指华盛顿州、俄勒冈州及 BC 沿海），保留 BC 内陆和加拿大落基山脉。</span><span lang="en">The 12 resorts exclude California and the Pacific Northwest, defined here as Washington, Oregon and coastal British Columbia. Interior BC and the Canadian Rockies remain in scope.</span></dd>
+  <dt><span lang="zh">转场方式</span><span lang="en">Transfers</span></dt>
+  <dd><span lang="zh">可换雪场和住宿。两条主要路线各安排一次跨区自驾，预留一整天转场，可从不同机场进出。</span><span lang="en">Changing resorts and lodging is feasible. Each main route allows a full day for one regional drive and uses different arrival and departure airports.</span></dd>
+  <dt><span lang="zh">判断依据</span><span lang="en">Priorities</span></dt>
+  <dd><span lang="zh">优先考虑已有积雪厚度和开放雪道，再看新雪机会。预约余位、机票和住宿未核实。</span><span lang="en">Existing snow depth and open terrain take priority over forecast snowfall. Reservation availability, flights and lodging have not been checked.</span></dd>
+</dl>
+</section>
+<section>
+<h2><span lang="zh">结论</span><span lang="en">Recommendation</span></h2>
+<p><strong><span lang="zh">先滑犹他，跨年是否转去 Jackson Hole 取决于开放雪道和预约余位。</span><span lang="en">Start in Utah. Move to Jackson Hole for New Year’s only if terrain expands and reservations are available.</span></strong>
+<span lang="zh">Alta 与 Snowbird 的积雪最厚，Brighton 已开放近八成雪道。Jackson Hole 目前仅开放约一半，若到转场前仍无明显改善，留在犹他更合适。</span><span lang="en">Alta and Snowbird have the deepest reported snow, and nearly four out of five runs are open at Brighton. Only about half the runs at Jackson Hole are open. Stay in Utah if that changes little.</span></p>
+</section>
+<section>
+<h2><span lang="zh">雪况与通票权益</span><span lang="en">Conditions and pass access</span></h2>
+<table>
+<thead><tr><th scope="col"><span lang="zh">雪场</span><span lang="en">Resort</span></th><th scope="col"><span lang="zh">积雪</span><span lang="en">Depth</span> (<span class="unit">cm</span>)<br>12/15</th><th scope="col"><span lang="zh">预计新雪</span><span lang="en">New snow</span> (<span class="unit">cm</span>)<br>12/23–28</th><th scope="col"><span lang="zh">雪道开放</span><span lang="en">Runs open</span><br>12/15</th><th scope="col">Ikon Full</th></tr></thead>
+<tbody>
+<tr>
+<th scope="row"><a href="/#resorts/alta">Alta</a> <small>UT</small><small class="mobile"><span lang="zh">共享 7 天</span><span lang="en">7 shared</span></small></th>
+<td><a href="https://www.skiutah.com/snowreport/print" data-cm="147">147</a></td>
+<td><a href="https://www.snow-maps.com/resort/alta/" data-cm="8">8</a></td>
+<td>79%</td><td><span lang="zh">共享 7 天</span><span lang="en">7 shared</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/snowbird">Snowbird</a> <small>UT</small><small class="mobile"><span lang="zh">共享 7 天</span><span lang="en">7 shared</span></small></th>
+<td><a href="https://www.skiutah.com/snowreport/print" data-cm="137">137</a></td>
+<td><a href="https://www.snow-maps.com/resort/snowbird/" data-cm="1–2">1–2</a></td>
+<td>64%</td><td><span lang="zh">共享 7 天</span><span lang="en">7 shared</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/ca-bc-revelstoke-mountain-resort">Revelstoke</a> <small>BC</small><small class="mobile"><span lang="zh">7 天</span><span lang="en">7 days</span></small></th>
+<td><a href="https://www.revelstokemountainresort.com/internal/printable-avalanche-report/" data-cm="118">118</a></td>
+<td><a href="https://www.snow-maps.com/resort/revelstoke/" data-cm="13">13</a></td>
+<td><span lang="zh">部分</span><span lang="en">Partial</span></td><td><span lang="zh">7 天</span><span lang="en">7 days</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/us-ut-brighton-resort">Brighton</a> <small>UT</small><small class="mobile"><span lang="zh">7 天</span><span lang="en">7 days</span></small></th>
+<td><a href="https://www.skiutah.com/snowreport/print" data-cm="112">112</a></td>
+<td><a href="https://www.snow-maps.com/resort/brighton/" data-cm="6">6</a></td>
+<td>78%</td><td><span lang="zh">7 天</span><span lang="en">7 days</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/us-wy-jackson-hole-mountain-resort">Jackson Hole</a> <small>WY</small><small class="mobile"><span lang="zh">7 天</span><span lang="en">7 days</span></small></th>
+<td><a href="https://www.jacksonhole.com/mountain-report" data-cm="94–122">94–122</a></td>
+<td><a href="https://www.snow-maps.com/resort/jackson-hole/" data-cm="3–7">3–7</a></td>
+<td>48%</td><td><span lang="zh">7 天</span><span lang="en">7 days</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/ca-ab-banff-sunshine-village">Banff Sunshine</a> <small>AB</small><small class="mobile"><span lang="zh">共享 7 天</span><span lang="en">7 shared</span></small></th>
+<td><a href="https://www.snowseekers.ca/conditions" data-cm="99">99</a></td>
+<td><a href="https://www.snow-maps.com/resort/banff_sunshine/" data-cm="1–2">1–2</a></td>
+<td>51%</td><td><span lang="zh">共享 7 天</span><span lang="en">7 shared</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/us-ut-solitude-mountain-resort">Solitude</a> <small>UT</small><small class="mobile"><span lang="zh">不限</span><span lang="en">Unlimited</span></small></th>
+<td><a href="https://www.skiutah.com/snowreport/print" data-cm="94">94</a></td>
+<td><a href="https://www.snow-maps.com/resort/solitude/" data-cm="2–4">2–4</a></td>
+<td>48%</td><td><span lang="zh">不限</span><span lang="en">Unlimited</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/us-ut-snowbasin-resort">Snowbasin</a> <small>UT</small><small class="mobile"><span lang="zh">7 天</span><span lang="en">7 days</span></small></th>
+<td><a href="https://www.skiutah.com/snowreport/print" data-cm="91">91</a></td>
+<td><a href="https://www.snow-maps.com/resort/snowbasin/" data-cm="5">5</a></td>
+<td>52%</td><td><span lang="zh">7 天</span><span lang="en">7 days</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/us-mt-big-sky-resort">Big Sky</a> <small>MT</small><small class="mobile"><span lang="zh">7 天</span><span lang="en">7 days</span></small></th>
+<td><a href="https://www.onthesnow.com/montana/big-sky-resort/skireport" data-cm="89">89</a></td>
+<td><a href="https://www.snow-maps.com/resort/big-sky/" data-cm="0">0</a></td>
+<td>63%</td><td><span lang="zh">7 天</span><span lang="en">7 days</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/ca-bc-sun-peaks-resort">Sun Peaks</a> <small>BC</small><small class="mobile"><span lang="zh">7 天</span><span lang="en">7 days</span></small></th>
+<td><a href="https://www.sunpeaksresort.com/ski-ride/weather-conditions-cams/weather-snow-report" data-cm="74–86">74–86</a></td>
+<td><a href="https://www.snow-maps.com/resort/sun_peaks/" data-cm="11">11</a></td>
+<td><span lang="zh">部分</span><span lang="en">Partial</span></td><td><span lang="zh">7 天</span><span lang="en">7 days</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/ca-ab-lake-louise-ski-area">Lake Louise</a> <small>AB</small><small class="mobile"><span lang="zh">共享 7 天</span><span lang="en">7 shared</span></small></th>
+<td><a href="https://www.snowseekers.ca/conditions" data-cm="65">65</a></td>
+<td><a href="https://www.snow-maps.com/resort/lake_louise/" data-cm="0–2">0–2</a></td>
+<td><span lang="zh">部分</span><span lang="en">Partial</span></td><td><span lang="zh">共享 7 天</span><span lang="en">7 shared</span></td>
+</tr>
+<tr>
+<th scope="row"><a href="/#resorts/us-co-steamboat-ski-resort">Steamboat</a> <small>CO</small><small class="mobile"><span lang="zh">不限</span><span lang="en">Unlimited</span></small></th>
+<td><a href="https://www.onthesnow.com/colorado/steamboat/skireport" data-cm="56–97">56–97</a></td>
+<td><a href="https://www.snow-maps.com/resort/steamboat/" data-cm="3–5">3–5</a></td>
+<td>19%</td><td><span lang="zh">不限</span><span lang="en">Unlimited</span></td>
+</tr>
+</tbody>
+</table>
+<p class="note"><span lang="zh">各场测量海拔不同，积雪区间代表不同测点。预计新雪取山上逐日预报的合计约数。12/29 至 1/4 暂无可靠累计量。点击雪场名查看最新预报，积雪和新雪数字链接到会持续更新的来源页。</span><span lang="en">Depth ranges reflect different measurement elevations. New snow is the approximate sum of daily upper-mountain forecasts. Reliable totals for Dec 29–Jan 4 are unavailable. Resort names link to current forecasts. Depth and snowfall figures link to sources that update over time.</span></p>
+<p class="note"><a href="https://www.ikonpass.com/en/compare-passes"><span lang="zh">通票规则</span><span lang="en">Pass rules</span></a> · <span lang="zh">Alta 与 Snowbird 共用 7 天。Banff Sunshine、Lake Louise 和 Mt. Norquay 共用另一组 7 天。</span><span lang="en">Alta and Snowbird share 7 days. Banff Sunshine, Lake Louise and Mt. Norquay share a separate 7 days.</span></p>
+</section>
+<section class="routes">
+<h2><span lang="zh">路线安排</span><span lang="en">Suggested routes</span></h2>
+<h3><span lang="zh">首选</span><span lang="en">First choice</span> · Utah → Jackson Hole</h3>
+<div class="route">
+<p><b>12/23</b><span lang="zh">抵达盐湖城（SLC）。</span><span lang="en">Arrive in Salt Lake City (SLC).</span></p>
+<p><b>12/24–29</b><span lang="zh">24–25 日滑 Alta，26–27 日滑 Snowbird，28 日滑 Brighton，29 日视雪况选 Alta 或 Snowbird。</span><span lang="en">Ski Alta on Dec 24–25, Snowbird on Dec 26–27 and Brighton on Dec 28. Choose Alta or Snowbird on Dec 29 based on conditions.</span></p>
+<p><b>12/30</b><span lang="zh">自驾前往 Jackson。</span><span lang="en">Drive to Jackson. </span><a href="https://visitjacksonhole.com/plan/flights/regional-airports"><span lang="zh">从盐湖城机场出发通常约 4.5 小时</span><span lang="en">The drive from SLC usually takes about 4½ hours</span></a><span lang="zh">，冬季留足时间。</span><span lang="en">. Allow extra time in winter.</span></p>
+<p><b>12/31–1/3</b><span lang="zh">滑 Jackson Hole。</span><span lang="en">Ski Jackson Hole. </span><a href="https://www.jacksonhole.com/ikon-pass"><span lang="zh">须逐日预约</span><span lang="en">Reservations are required for each day</span></a><span lang="zh">，先查余位再订住宿。若约不到，留在犹他滑 Brighton 和 Solitude。</span><span lang="en">. Check availability before booking lodging. If full, stay in Utah for Brighton and Solitude.</span></p>
+<p><b>1/4</b><span lang="zh">从 Jackson Hole 机场（JAC）返程。</span><span lang="en">Depart from Jackson Hole Airport (JAC).</span></p>
+</div>
+<h3><span lang="zh">追新雪</span><span lang="en">Fresh snow option</span> · Banff → Revelstoke</h3>
+<div class="route">
+<p><b>12/23</b><span lang="zh">抵达 Calgary，前往 Banff。</span><span lang="en">Arrive in Calgary and travel to Banff.</span></p>
+<p><b>12/24–28</b><span lang="zh">24–26 日滑 Banff Sunshine，27–28 日滑 Lake Louise。</span><span lang="en">Ski Banff Sunshine on Dec 24–26 and Lake Louise on Dec 27–28.</span></p>
+<p><b>12/29</b><span lang="zh">自驾前往 Revelstoke。</span><span lang="en">Drive to Revelstoke.</span></p>
+<p><b>12/30–1/3</b><span lang="zh">滑 Revelstoke。12 月 15 日高山地形仍受限，须乘缆车下山。</span><span lang="en">Ski Revelstoke. On Dec 15, alpine terrain was limited and the gondola was required for the descent.</span></p>
+<p><b>1/4</b><span lang="zh">经 Kelowna 返程。</span><span lang="en">Return via Kelowna.</span></p>
+</div>
+<h3><span lang="zh">备选</span><span lang="en">Alternative</span> · Jackson Hole → Big Sky</h3>
+<p><span lang="zh">两场各可滑 7 天。Big Sky 圣诞周预报的新雪偏少，等预报转强再考虑北上。</span><span lang="en">Each resort allows 7 days. With little new snow forecast for Big Sky over Christmas, head north only if the outlook improves.</span></p>
+</section>
+<section>
+<h2><span lang="zh">12 月 20–21 日复查重点</span><span lang="en">What to check on December 20–21</span></h2>
+<p><span lang="zh">出发前，</span><span lang="en">Before departure, the </span><a href="https://opensnow.com/dailysnow/canadian-rockies/post/45638"><span lang="zh">加拿大落基山脉</span><span lang="en">Canadian Rockies</span></a><span lang="zh">局地可能迎来大雪。若周末实测新增达到 </span><span lang="en"> could see heavy snow in places. Consider switching to the Canadian route if the weekend brings at least </span><span data-cm="50">50</span> <span class="unit">cm</span><span lang="zh">，且更多地形开放，可优先考虑加拿大路线。这个数值是选场参考。</span><span lang="en"> and more terrain opens. This threshold is a planning guideline.</span></p>
+<p><a href="https://opensnow.com/dailysnow/jacksonhole/post/45637">Jackson Hole</a><span lang="zh"> 在 12 月 18–21 日有两轮降雪机会。</span><span lang="en"> could see two rounds of snow on Dec 18–21. </span><a href="https://opensnow.com/dailysnow/utah/post/45645"><span lang="zh">犹他北部</span><span lang="en">Northern Utah</span></a><span lang="zh">下一轮雪可能在 12 月 21 日前后。转场前再核对雪道、停车和道路情况。</span><span lang="en"> may see snow around Dec 21. Check terrain, parking and road conditions before switching resorts.</span></p>
+</section>
+<footer>
+<h2><span lang="zh">数据来源</span><span lang="en">Sources</span></h2>
+<p><span lang="zh">雪深与开放情况</span><span lang="en">Depth and terrain</span> · <a href="https://www.skiutah.com/snowreport/print">Ski Utah</a> · <a href="https://www.snowseekers.ca/conditions">SnowSeekers</a> · <a href="https://www.onthesnow.com/skireport">OnTheSnow</a> · <span lang="zh">雪场官方雪报</span><span lang="en">Resort snow reports</span></p>
+<p><span lang="zh">预报</span><span lang="en">Forecasts</span> · <a href="https://www.snow-maps.com/">Snow Maps</a> · <a href="https://opensnow.com/">OpenSnow</a>　/　<span lang="zh">通票</span><span lang="en">Access</span> · <a href="https://www.ikonpass.com/en/compare-passes">Ikon Pass</a></p>
+</footer>
+</article>
+<script>
+let lang = navigator.language.startsWith('zh') ? 'zh' : 'en'
+let unit = 'cm'
+try {
+  lang = localStorage.getItem('snow-lang') || lang
+  unit = JSON.parse(localStorage.getItem('snow-units'))?.snow || unit
+} catch {}
+function render() {
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN'
+  document.title = document.querySelector('h1 [lang="' + (lang === 'en' ? 'en' : 'zh') + '"]').textContent + ' · RealOpenSnow'
+  document.getElementById('language').textContent = lang === 'en' ? '中文' : 'English'
+  document.getElementById('units').textContent = unit === 'cm' ? 'cm → in' : 'in → cm'
+  for (const el of document.querySelectorAll('.unit')) el.textContent = unit
+  for (const el of document.querySelectorAll('[data-cm]')) {
+    el.textContent = el.dataset.cm.split('–').map(n => unit === 'in' ? Number((n / 2.54).toFixed(1)) : n).join('–')
+  }
+}
+if (location.protocol === 'file:') {
+  for (const a of document.querySelectorAll('a[href^="/"]')) a.href = 'https://snow.moderns.dev' + a.getAttribute('href')
+}
+document.getElementById('language').onclick = () => { lang = lang === 'en' ? 'zh' : 'en'; render() }
+document.getElementById('units').onclick = () => { unit = unit === 'cm' ? 'in' : 'cm'; render() }
+render()
+</script>
+</body>
+</html>

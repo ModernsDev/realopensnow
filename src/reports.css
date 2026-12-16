@@ -1,0 +1,17 @@
+.page-head.report-head { min-height: 162px; }
+.report-head .page-head-inner { max-width: 1284px; padding-block: 32px; }
+.report-head .snow-mountain { top: 0; }
+.report-head .snow-mountain::after { background: linear-gradient(to top, var(--snow), transparent 18%), linear-gradient(to right, #eaf4fbf5 18%, #eaf4fbc9 40%, transparent 70%); }
+.reports { max-width: 1220px; list-style: none; margin: 0 auto; padding: 0; }
+.reports li { display: grid; grid-template-columns: auto 1fr auto; gap: 30px; align-items: baseline; padding: 24px 0; border-bottom: 1px solid var(--line-strong); }
+.reports time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.reports h2 { margin-bottom: 8px; }
+.reports h2 a { color: var(--ink); text-decoration: none; }
+.reports h2 a:hover { color: var(--blue); text-decoration: underline; }
+.reports p { margin: 0; color: var(--muted); }
+.reports [download] { white-space: nowrap; }
+@media (max-width: 700px) {
+  .reports li { grid-template-columns: 1fr auto; gap: 12px; padding-top: 6px; }
+  .reports li div { grid-column: 1 / -1; }
+  .reports [download] { grid-area: 1 / 2; }
+}

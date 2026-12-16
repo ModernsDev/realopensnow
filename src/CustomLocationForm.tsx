@@ -2,9 +2,9 @@ import { t } from './i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createLocation, parseCoordinates, resolveLocation, type CustomLocation } from './customLocations'
 
-export function CustomLocationForm({ onAdd, onCancel }: { onAdd: (location: CustomLocation) => void; onCancel: () => void }) {
+export function CustomLocationForm({ initialCoordinates, onAdd, onCancel }: { initialCoordinates: string; onAdd: (location: CustomLocation) => void; onCancel: () => void }) {
   const [name, setName] = useState('')
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialCoordinates)
   const [elevation, setElevation] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -39,7 +39,7 @@ export function CustomLocationForm({ onAdd, onCancel }: { onAdd: (location: Cust
     <h2 id="custom-title">{t('添加自定义坐标', 'Add a custom location')}</h2>
     <p>{t('为雪场外的任意地点获取预报，例如野雪路线或未收录的小山。', 'Get a forecast for any spot outside a resort, such as a backcountry route or an unlisted hill.')}</p>
     <form onSubmit={submit}>
-      <label>{t('名称', 'Name')}<input required maxLength={60} pattern=".*\S.*" value={name} onChange={e => setName(e.target.value)} placeholder={t('例如 Grizzly Gulch', 'e.g. Grizzly Gulch')} /></label>
+      <label>{t('名称', 'Name')}<input autoFocus required maxLength={60} pattern=".*\S.*" value={name} onChange={e => setName(e.target.value)} placeholder={t('例如 Grizzly Gulch', 'e.g. Grizzly Gulch')} /></label>
       <label>{t('GPS 坐标', 'GPS coordinates')}<span className="field-row"><input required value={text} onChange={e => { setText(e.target.value); setError('') }} placeholder="40.588, -111.638" aria-describedby="custom-hint" /><button type="button" onClick={locate}>{t('使用当前位置', 'Use my location')}</button></span><small id="custom-hint">{t('纬度在前，支持十进制与度分秒。可直接粘贴地图里复制的坐标。', 'Latitude first, decimal or degrees-minutes-seconds. You can paste coordinates copied from a map.')}</small></label>
       <label>{t('海拔（米，可选）', 'Elevation (m, optional)')}<input type="number" min="-500" max="9000" step="1" value={elevation} onChange={e => setElevation(e.target.value)} /><small>{t('留空时按坐标自动获取地形海拔。', 'Leave blank to look up terrain elevation from the coordinates.')}</small></label>
       {error && <p role="alert" className="error">{error}</p>}

@@ -15,7 +15,7 @@ import { CustomLocationForm } from './CustomLocationForm'
 import { Settings } from './Settings'
 import { elevation, metric, readUnits, saveUnits, validUnits, type Units } from './units'
 import { defaultChartLayers, readChartLayers, saveChartLayers, validChartLayers, type ChartLayers } from './chartLayers'
-import { readForecastRange, saveForecastRange, validForecastRange, type ForecastRange } from './forecastRange'
+import { confirmForecastRange, pendingForecastRange, readForecastRange, saveForecastRange, validForecastRange, type ForecastRange } from './forecastRange'
 import { readHidden, readWeights, saveSettings, validHidden, validWeights } from './weights'
 import { HolidayReport } from './HolidayReport'
 import { Regions } from './Regions'
@@ -69,13 +69,18 @@ function App() {
   const [chartLayers, setChartLayersState] = useState(() => readChartLayers(storage))
   const setChartLayers = (next: ChartLayers) => { saveChartLayers(next, storage); setChartLayersState(next) }
   const [range, setRangeState] = useState(() => readForecastRange(storage))
-  const setRange = (next: ForecastRange) => { saveForecastRange(next, storage); setRangeState(next) }
+  const rangeWhileLoading = useRef<ForecastRange | null>(null)
   const [view, setView] = useState(currentView)
   const title = view === 'reports' ? t('Ikon Full 跨年滑雪报告', 'Ikon Full holiday snow report') : views[view]
   useEffect(() => { document.title = `RealOpenSnow · ${title}` }, [title])
   const [account, setAccount] = useState<Account | null | undefined>(accountsEnabled ? undefined : null)
   const [accountError, setAccountError] = useState<string | null>(null)
   const saving = useRef(Promise.resolve())
+  const setRange = (next: ForecastRange) => {
+    if (account === undefined) rangeWhileLoading.current = next
+    saveForecastRange(next, storage, account?.id)
+    setRangeState(next)
+  }
   const applyUserData = (data: UserData) => {
     const locations = data.customLocations.filter(validLocation)
     const ids = idsOf(locations)
@@ -88,21 +93,35 @@ function App() {
     setWeightState({ weights, hidden, error: saveSettings(weights, hidden, storage) })
     setUnits(validUnits(data.units) ? data.units : metric)
     setChartLayers(validChartLayers(data.chartLayers) ? data.chartLayers : defaultChartLayers)
-    setRange(validForecastRange(data.forecastRange) ? data.forecastRange : defaultRange)
     setCompare(data.compare.filter(id => ids.has(id)).slice(0, compareLimit))
     setSelected(prev => ids.has(prev) ? prev : next[0] ?? '')
   }
   useEffect(() => {
     if (!accountsEnabled) return
     loadAccount().then(result => {
-      if (result?.data) applyUserData(result.data)
+      if (result) {
+        const { user, data } = result
+        if (data) applyUserData(data)
+        const pending = rangeWhileLoading.current ?? pendingForecastRange(user.id, storage)
+        if (pending || data) {
+          const next = pending ?? (validForecastRange(data?.forecastRange) ? data.forecastRange : defaultRange)
+          saveForecastRange(next, storage, rangeWhileLoading.current ? user.id : undefined)
+          setRangeState(next)
+        }
+      }
       setAccount(result?.user ?? null)
     }).catch(e => { setAccount(null); setAccountError(e.message) })
   }, [])
   useEffect(() => {
     if (!account) return
     const data = { favorites, compare: compareIds, customLocations: custom, weights: weightState.weights, hidden: weightState.hidden, units, chartLayers, forecastRange: range }
-    const timer = setTimeout(() => { saving.current = saving.current.then(() => saveUserData(data)).then(setAccountError) }, 600)
+    const timer = setTimeout(() => {
+      saving.current = saving.current.then(async () => {
+        const error = await saveUserData(data)
+        if (!error) confirmForecastRange(account.id, range, storage)
+        setAccountError(error)
+      }).catch(e => setAccountError(e.message))
+    }, 600)
     return () => clearTimeout(timer)
   }, [account, favorites, compareIds, custom, weightState.weights, weightState.hidden, units, chartLayers, range])
   const navigate = (next: View) => {

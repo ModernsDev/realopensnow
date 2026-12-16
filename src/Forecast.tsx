@@ -1,5 +1,5 @@
 import { en, t } from './i18n'
-import { availableModels, type PeriodSeries, type DayPart, visibleModels, modes, snow, snowAgreement, spread, total, totalAgreement, value, type Agreement, agreementNames, agreementNote, weighted, defaultRange, offsetLabel, rangeSeries, type DailySeries, type Mode, type Forecast, type ForecastWithReport, type Resort } from './weather'
+import { availableModels, type PeriodSeries, type DayPart, visibleModels, modes, snow, snowAgreement, spread, total, value, type Agreement, agreementNames, agreementNote, weighted, defaultRange, offsetLabel, rangeSeries, type DailySeries, type Mode, type Forecast } from './weather'
 import { useState, type CSSProperties } from 'react'
 import { defaultChartLayers, type ChartLayers } from './chartLayers'
 import { elevation, temp, wind, type Units } from './units'
@@ -28,27 +28,6 @@ export function AgreementTag({ a }: { a: Agreement | null }) {
 }
 export function ModeSwitch({ mode, setMode }: { mode: Mode; setMode: (mode: Mode) => void }) {
   return <div className="mode-switch" role="group" aria-label={t('预报模式', 'Forecast mode')}>{(Object.keys(modes) as Mode[]).map(m => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{modes[m]}</button>)}</div>
-}
-export function ReportTile({ resort, data, units, mode }: { resort: Resort; data: ForecastWithReport; units: Units; mode: Mode }) {
-  const { report: summary } = data
-  if ('blocked' in summary) return <p className="tile-status" role="status">{summary.blocked}</p>
-  const point = resort.points.find(p => p.id === data.query.pointId)!
-  const simple = mode === 'simple'
-  const snows = summary.today.map(m => m.snowfall)
-  const today = simple ? snow(value(data, 'snowfall_sum', weighted.id, 0), units.snow) : `${snow(Math.min(...snows), units.snow)}–${snow(Math.max(...snows), units.snow)}`
-  const week = simple ? snow(total(data, weighted.id), units.snow) : `${snow(summary.lowTotal, units.snow)}–${snow(summary.highTotal, units.snow)}`
-  const temps = simple ? `${temp(value(data, 'temperature_2m_min', weighted.id, 0), units)} ~ ${temp(value(data, 'temperature_2m_max', weighted.id, 0), units)}` : `${temp(summary.lowTemp, units)} ~ ${temp(summary.highTemp, units)}`
-  const gust = simple ? wind(value(data, 'wind_gusts_10m_max', weighted.id, 0), units) : wind(summary.gust, units)
-  return <>
-    <p className="tile-meta">{point.name} · {elevation(data.query.elevation, units)} {units.elevation} · {data.dates[0]}</p>
-    <p className="tile-snow"><b>{today}</b> {units.snow}<span>{simple ? t('今日加权', 'Today, weighted') : t('今日模型范围', 'Today, model range')}</span><AgreementTag a={snowAgreement(data, 0)} /></p>
-    <dl className="tile-stats">
-      <div><dt>{t('7 天', '7 days')}</dt><dd>{week} {units.snow} <AgreementTag a={totalAgreement(data)} /></dd></div>
-      <div><dt>{t('气温', 'Temp')}</dt><dd>{temps} {units.temperature}</dd></div>
-      <div><dt>{t('阵风', 'Gusts')}</dt><dd>{gust} {units.wind}</dd></div>
-      <div><dt>{t('雪质', 'Snow')}</dt><dd><Grade data={data} i={0} /></dd></div>
-    </dl>
-  </>
 }
 export function SnowTotals({ data, days, units }: { data: Forecast & { past?: DailySeries; extended?: Forecast }; days: [number, number]; units: Units }) {
   const { past, future } = rangeSeries(data, ...days)

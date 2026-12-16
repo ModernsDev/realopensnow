@@ -5,10 +5,10 @@ import { temp, wind, type Units } from './units'
 import { ascending, cell, sortRows, summarize, type Cell, type Metric, type SortKey } from './compareForecasts'
 import { gradeColors, snowGrades } from './snowQuality'
 import { ResortSearch } from './ResortSearch'
-import { models, snow, weighted, weightLabel, type ForecastWithReport, type Weights } from './weather'
+import { models, snow, weighted, weightLabel, type ForecastPayload, type Weights } from './weather'
 
 export type Band = 'base' | 'mid' | 'top'
-export type CompareRow = { resort: Resort; point: QueryPoint; data?: ForecastWithReport; error?: string; loading: boolean }
+export type CompareRow = { resort: Resort; point: QueryPoint; data?: ForecastPayload; error?: string; loading: boolean }
 
 const metrics: Record<Metric, { name: string; hint: string }> = {
   snow: { name: t('降雪', 'Snowfall'), hint: t('每日降雪量，合计列为窗口内总量。', 'Daily snowfall; the total column sums the window.') },

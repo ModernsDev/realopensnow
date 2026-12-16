@@ -154,8 +154,8 @@ export function searchResorts(query: string, list = resorts) {
 }
 export function queryBlockReason(resort: Resort, query: QueryPoint | undefined) {
   if (!query || !resort.points.includes(query)) return t('查询点不存在，请重新选择。', 'This query point does not exist. Please choose another.')
-  if (query.coordinates.status === 'pending' || query.coordinates.value === null) return t('查询点坐标待核实，暂不请求预报或生成雪报。', 'Coordinates for this point are unverified; no forecast is requested.')
-  if (query.elevation.status === 'pending' || query.elevation.value === null) return t('查询点海拔待核实，暂不请求预报或生成雪报。', 'Elevation for this point is unverified; no forecast is requested.')
+  if (query.coordinates.status === 'pending' || query.coordinates.value === null) return t('查询点坐标待核实，暂不请求预报。', 'Coordinates for this point are unverified; no forecast is requested.')
+  if (query.elevation.status === 'pending' || query.elevation.value === null) return t('查询点海拔待核实，暂不请求预报。', 'Elevation for this point is unverified; no forecast is requested.')
   return null
 }
 export const elevationLabel = (point: QueryPoint, units: Units) => point.elevation.value === null ? t('海拔待核实', 'Elevation unverified') : `${elevation(point.elevation.value, units)} ${units.elevation}${point.elevation.status === 'pending' ? t('（待核实）', ' (unverified)') : ''}`

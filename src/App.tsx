@@ -1,7 +1,7 @@
 import { t } from './i18n'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
-import { dailyReport, defaultRange, defaultWeights, forecast, forecastExpired, resorts, snow, total, weighted, type ForecastWithReport, type Mode } from './weather'
-import { ForecastView, ModeSwitch, ReportTile, SnowTotals } from './Forecast'
+import { defaultRange, defaultWeights, forecast, forecastExpired, resorts, snow, total, weighted, type ForecastPayload, type Mode } from './weather'
+import { ForecastView, ModeSwitch, SnowTotals } from './Forecast'
 import { Observations } from './ResortObservations'
 import { observationStations, useObservations } from './observations'
 import { Comparison, type Band } from './Comparison'
@@ -23,9 +23,9 @@ import './App.css'
 
 const SnowMountain = lazy(() => import('./SnowMountain'))
 
-type ForecastResult = { request: { key: string } } & ({ data: ForecastWithReport; error?: never } | { error: string; data?: never })
+type ForecastResult = { request: { key: string } } & ({ data: ForecastPayload; error?: never } | { error: string; data?: never })
 
-const views = { resorts: t('我的雪场', 'My resorts'), compare: t('雪场对比', 'Compare'), report: t('每日雪报', 'Daily report'), reports: t('专题报告', 'Reports'), regions: t('北美区域雪势', 'Regions'), settings: t('设置', 'Settings') }
+const views = { resorts: t('我的雪场', 'My resorts'), compare: t('雪场对比', 'Compare'), reports: t('专题报告', 'Reports'), regions: t('北美区域雪势', 'Regions'), settings: t('设置', 'Settings') }
 type View = keyof typeof views
 const currentView = (): View => {
   const view = window.location.hash.slice(1)
@@ -163,7 +163,7 @@ function App() {
     if (pending(k) || !data || forecastExpired(data, now)) return { error }
     const prefs = { weights: weightState.weights, hidden: weightState.hidden }
     const view = { ...data, ...prefs, past: { ...data.past, ...prefs }, extended: { ...data.extended, ...prefs }, periods: { ...data.periods, ...prefs } }
-    return { data: { ...view, report: dailyReport(view, byId.get(data.query.resortId)!) }, error }
+    return { data: view, error }
   }
   const { data, error } = active(key)
   const expired = queryKeys.split('|').some(entry => { const data = results[entry.replace(':', '-')]?.data; return !!data && forecastExpired(data, now) })
@@ -180,7 +180,7 @@ function App() {
       return { r, p, k: `${id}-${pointId}` }
     }).filter(({ r, p }) => !queryBlockReason(r, p))
     for (const { r, p, k } of queries) {
-      const load = (attempt: number): Promise<ForecastWithReport> => forecast(r, p, controller.signal).catch(e => attempt < 3 && !controller.signal.aborted
+      const load = (attempt: number): Promise<ForecastPayload> => forecast(r, p, controller.signal).catch(e => attempt < 3 && !controller.signal.aborted
         ? new Promise(resolve => setTimeout(resolve, 5000 * (attempt + 1))).then(() => load(attempt + 1)) : Promise.reject(e))
       load(0).then(data => {
         if (!controller.signal.aborted) setResults(prev => ({ ...prev, [k]: { request, data } }))
@@ -217,7 +217,7 @@ function App() {
     {compareState.error && <div role="alert" className="empty error">{compareState.error}<button onClick={() => setCompare(compareIds)}>{t('重试保存', 'Retry saving')}</button></div>}
     {customState.error && <div role="alert" className="empty error">{customState.error}<button onClick={() => setCustomState({ locations: custom, error: saveCustomLocations(custom, storage) })}>{t('保存当前地点列表', 'Save location list')}</button></div>}
     {weightState.error && view !== 'settings' && <div role="alert" className="empty error">{weightState.error}<button onClick={() => navigate('settings')}>{t('打开设置', 'Open settings')}</button></div>}
-    {view === 'reports' ? <HolidayReport unit={units.snow} onOpen={id => { setSelected(id); setCreating(false); navigate('resorts'); window.scrollTo(0, 0) }} /> : view === 'settings' ? <Settings units={units} onUnits={setUnits} weights={weightState.weights} hidden={weightState.hidden} error={weightState.error} onSave={(weights, hidden) => setWeightState({ weights, hidden, error: saveSettings(weights, hidden, storage) })} /> : view === 'regions' ? <Regions units={units} /> : view === 'resorts' ? <div className="workspace"><section className="resort-list" aria-label={t('雪场列表', 'Resort list')}>{tracked.length ? tracked.map(r => { const f = active(`${r.id}-${pointFor(r).id}`).data; return <div key={r.id} className={`resort ${resort.id === r.id ? 'selected' : ''}`}><button className="resort-select" aria-pressed={resort.id === r.id} onClick={() => { setSelected(r.id); setCreating(false) }}><strong>{r.name}</strong><span>{r.region}</span><span>{elevationRange(r, units)}</span>{f && <span className="resort-snow">{t('过去 7 天', 'Past 7d')} <b>{snow(total(f.past, weighted.id), units.snow)}</b> · {t('未来 7 天', 'Next 7d')} <b>{snow(total(f, weighted.id), units.snow)}</b> {units.snow}</span>}</button><button className={`star ${favorites.includes(r.id) ? 'saved' : ''}`} aria-label={`${favorites.includes(r.id) ? t('取消收藏', 'Unfavorite') : t('收藏', 'Favorite')} ${r.name}`} onClick={() => toggle(r.id)}>{favorites.includes(r.id) ? '★' : '☆'}</button></div> }) : <p className="empty">{t('还没有收藏雪场。用右上角搜索打开雪场，再点标题旁的“添加”。', 'No favorite resorts yet. Search for a resort at the top right, then click “Add” next to its name.')}</p>}</section>{creating ? <CustomLocationForm onAdd={addLocation} onCancel={() => setCreating(false)} /> : !byId.has(selected) ? <section className="detail"><p role="status" className="empty">{t('收藏后可在这里查看雪场详情。', 'Favorite a resort to see its details here.')}</p></section> : <section className="detail"><div className="detail-header"><div className="detail-title"><h2>{resort.name}</h2><button className={`title-star ${favorites.includes(resort.id) ? 'saved' : ''}`} aria-pressed={favorites.includes(resort.id)} aria-label={`${favorites.includes(resort.id) ? t('取消收藏', 'Unfavorite') : t('收藏', 'Favorite')} ${resort.name}`} title={favorites.includes(resort.id) ? t('从我的雪场移除', 'Remove from my resorts') : t('添加到我的雪场', 'Add to my resorts')} onClick={() => toggle(resort.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" /></svg><span>{favorites.includes(resort.id) ? t('已添加', 'Added') : t('添加', 'Add')}</span></button></div><div className="controls"><ModeSwitch mode={mode} setMode={setMode} /><label>{t('海拔', 'Elevation')} <select aria-label={t('海拔', 'Elevation')} value={point.id} onChange={e => setPointIds(prev => ({ ...prev, [resort.id]: e.target.value }))}>{resort.points.map(p => <option key={p.id} value={p.id}>{p.name} · {elevationLabel(p, units)}</option>)}</select></label>{resort.custom && <button onClick={() => { if (window.confirm(t(`删除自定义地点“${resort.name}”？`, `Delete custom location “${resort.name}”?`))) removeLocation(resort.id) }}>{t('删除地点', 'Delete location')}</button>}</div></div>{(!resort.custom || (data && mode === 'simple')) && <Observations resort={resort} result={observed} units={units} now={now}>{data && mode === 'simple' && <SnowTotals data={data} days={range} units={units} />}</Observations>}{blocked ? <p role="status" className="empty">{blocked}</p> : error ? <div role="alert" className="empty error">{error}</div> : data ? <ForecastView data={data} observed={observationStations[resort.id] ? observedDaily : undefined} observedTemps={observedTemps} observedWinds={observedWinds} days={range} onDays={setRange} units={units} mode={mode} layers={chartLayers} onLayers={setChartLayers} id={`forecast-${resort.id}-${point.id}`} /> : <p role="status" className="empty">{t('正在获取预报…', 'Loading forecast…')}</p>}</section>}</div> : view === 'compare' ? <Comparison
+    {view === 'reports' ? <HolidayReport unit={units.snow} onOpen={id => { setSelected(id); setCreating(false); navigate('resorts'); window.scrollTo(0, 0) }} /> : view === 'settings' ? <Settings units={units} onUnits={setUnits} weights={weightState.weights} hidden={weightState.hidden} error={weightState.error} onSave={(weights, hidden) => setWeightState({ weights, hidden, error: saveSettings(weights, hidden, storage) })} /> : view === 'regions' ? <Regions units={units} /> : view === 'resorts' ? <div className="workspace"><section className="resort-list" aria-label={t('雪场列表', 'Resort list')}>{tracked.length ? tracked.map(r => { const f = active(`${r.id}-${pointFor(r).id}`).data; return <div key={r.id} className={`resort ${resort.id === r.id ? 'selected' : ''}`}><button className="resort-select" aria-pressed={resort.id === r.id} onClick={() => { setSelected(r.id); setCreating(false) }}><strong>{r.name}</strong><span>{r.region}</span><span>{elevationRange(r, units)}</span>{f && <span className="resort-snow">{t('过去 7 天', 'Past 7d')} <b>{snow(total(f.past, weighted.id), units.snow)}</b> · {t('未来 7 天', 'Next 7d')} <b>{snow(total(f, weighted.id), units.snow)}</b> {units.snow}</span>}</button><button className={`star ${favorites.includes(r.id) ? 'saved' : ''}`} aria-label={`${favorites.includes(r.id) ? t('取消收藏', 'Unfavorite') : t('收藏', 'Favorite')} ${r.name}`} onClick={() => toggle(r.id)}>{favorites.includes(r.id) ? '★' : '☆'}</button></div> }) : <p className="empty">{t('还没有收藏雪场。用右上角搜索打开雪场，再点标题旁的“添加”。', 'No favorite resorts yet. Search for a resort at the top right, then click “Add” next to its name.')}</p>}</section>{creating ? <CustomLocationForm onAdd={addLocation} onCancel={() => setCreating(false)} /> : !byId.has(selected) ? <section className="detail"><p role="status" className="empty">{t('收藏后可在这里查看雪场详情。', 'Favorite a resort to see its details here.')}</p></section> : <section className="detail"><div className="detail-header"><div className="detail-title"><h2>{resort.name}</h2><button className={`title-star ${favorites.includes(resort.id) ? 'saved' : ''}`} aria-pressed={favorites.includes(resort.id)} aria-label={`${favorites.includes(resort.id) ? t('取消收藏', 'Unfavorite') : t('收藏', 'Favorite')} ${resort.name}`} title={favorites.includes(resort.id) ? t('从我的雪场移除', 'Remove from my resorts') : t('添加到我的雪场', 'Add to my resorts')} onClick={() => toggle(resort.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" /></svg><span>{favorites.includes(resort.id) ? t('已添加', 'Added') : t('添加', 'Add')}</span></button></div><div className="controls"><ModeSwitch mode={mode} setMode={setMode} /><label>{t('海拔', 'Elevation')} <select aria-label={t('海拔', 'Elevation')} value={point.id} onChange={e => setPointIds(prev => ({ ...prev, [resort.id]: e.target.value }))}>{resort.points.map(p => <option key={p.id} value={p.id}>{p.name} · {elevationLabel(p, units)}</option>)}</select></label>{resort.custom && <button onClick={() => { if (window.confirm(t(`删除自定义地点“${resort.name}”？`, `Delete custom location “${resort.name}”?`))) removeLocation(resort.id) }}>{t('删除地点', 'Delete location')}</button>}</div></div>{(!resort.custom || (data && mode === 'simple')) && <Observations resort={resort} result={observed} units={units} now={now}>{data && mode === 'simple' && <SnowTotals data={data} days={range} units={units} />}</Observations>}{blocked ? <p role="status" className="empty">{blocked}</p> : error ? <div role="alert" className="empty error">{error}</div> : data ? <ForecastView data={data} observed={observationStations[resort.id] ? observedDaily : undefined} observedTemps={observedTemps} observedWinds={observedWinds} days={range} onDays={setRange} units={units} mode={mode} layers={chartLayers} onLayers={setChartLayers} id={`forecast-${resort.id}-${point.id}`} /> : <p role="status" className="empty">{t('正在获取预报…', 'Loading forecast…')}</p>}</section>}</div> : <Comparison
       rows={compareIds.map(id => {
         const r = byId.get(id)!
         const point = comparePoint(r)
@@ -240,23 +240,6 @@ function App() {
       setModel={setComparisonModel}
       units={units}
       now={now}
-    /> : <div>
-      {tracked.length ? <div className="controls">
-        <ModeSwitch mode={mode} setMode={setMode} />
-      </div> : <p role="status" className="empty">{t('还没有收藏雪场，添加收藏后查看每日雪报。', 'No favorite resorts yet. Add favorites to see the daily report.')}</p>}
-      {tracked.length > 0 && <div className="report-grid">{tracked.map(r => {
-        const p = pointFor(r)
-        const k = `${r.id}-${p.id}`
-        const unavailable = queryBlockReason(r, p)
-        const { data: f, error } = active(k)
-        return <article className="report-tile" key={r.id} aria-label={`${r.name} ${t('每日雪报', 'daily report')}`}>
-          <h2><button onClick={() => { setSelected(r.id); setCreating(false); navigate('resorts') }}>{r.name}</button></h2>
-          {unavailable ? <p className="tile-status" role="status">{unavailable}</p>
-            : error ? <div className="tile-status error" role="alert"><p>{t('暂不可用。', 'Unavailable. ')}{error}</p></div>
-            : f ? <ReportTile resort={r} data={f} units={units} mode={mode} />
-            : <p className="tile-status" role="status">{t('正在获取预报…', 'Loading forecast…')}</p>}
-        </article>
-      })}</div>}
-    </div>}</main></>
+    />}</main></>
 }
 export default App

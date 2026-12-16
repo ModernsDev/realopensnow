@@ -44,7 +44,7 @@ export type Forecast = {
 export type DailySeries = Pick<Forecast, 'dates' | 'daily' | 'weights' | 'hidden'>
 export type DayPart = 'day' | 'night'
 export type PeriodSeries = DailySeries & { periods: { date: string; part: DayPart; start: number; end: number; hours: number }[] }
-export type ForecastWithReport = Forecast & { extended: Forecast; past: DailySeries; periods: PeriodSeries; report: ReturnType<typeof dailyReport> }
+export type ForecastPayload = Forecast & { extended: Forecast; past: DailySeries; periods: PeriodSeries }
 export const forecastPeriods = [
   [t('今天', 'Today'), 0, 1],
   [t('明天', 'Tomorrow'), 1, 2],
@@ -90,10 +90,6 @@ export function agreement(values: number[]): Agreement | null {
 export const agreementNames = { agree: t('一致', 'Agree'), split: t('有分歧', 'Mixed'), wide: t('严重分歧', 'Wide split'), uncertain: t('降雪不确定', 'Snow uncertain') }
 export const agreementNote = t('一致性标签描述各模型降雪预报的分歧程度，不是降雪概率，过去的日期不显示。「降雪不确定」表示多数模型无雪但部分模型报雪。', 'Agreement labels describe how far the models disagree on forecast snowfall; they are not a probability of snow and are not shown for past days. "Snow uncertain" means most models show no snow but some do.')
 export const snowAgreement = (f: DailySeries, i: number) => agreement(modelValues(f, 'snowfall_sum', i).map(m => m.n))
-export function totalAgreement(f: DailySeries, indices = f.dates.map((_, i) => i)) {
-  const totals = visibleModels(f).map(m => indices.map(i => f.daily[`snowfall_sum_${m.id}`]?.[i] ?? null)).filter((v): v is number[] => v.length > 0 && v.every(n => n !== null))
-  return agreement(totals.map(v => v.reduce((a, b) => a + b, 0)))
-}
 export const fixed =(n: number | null) => n === null ? '—' : String(Math.round(n * 10) / 10)
 export function total(f: DailySeries, model: string) {
   const values = f.dates.map((_, i) => value(f, 'snowfall_sum', model, i))
@@ -130,43 +126,12 @@ export async function siteWeather<T>(path: string, signal: AbortSignal | undefin
   throw new Error(typeof body?.error === 'string' ? body.error : t(`天气服务请求失败（${response.status}）`, `Weather service request failed (${response.status})`))
 }
 
-export async function forecast(resort: Resort, point: QueryPoint, signal?: AbortSignal): Promise<ForecastWithReport> {
+export async function forecast(resort: Resort, point: QueryPoint, signal?: AbortSignal): Promise<ForecastPayload> {
   const blocked = queryBlockReason(resort, point)
   if (blocked) throw new Error(blocked)
   const { lat, lon } = point.coordinates.value!
   const path = resort.custom
     ? '/api/forecast?' + new URLSearchParams({ lat: String(lat), lon: String(lon), elevation: String(point.elevation.value), timezone: resort.timezone, resortId: resort.id, pointId: point.id })
     : `/api/forecast/${point.id}`
-  const data = await siteWeather<Omit<ForecastWithReport, 'report'>>(path, signal, 30000)
-  return { ...data, report: dailyReport(data, resort) }
-}
-
-export function reportBlockReason(data: Forecast, resort: Resort) {
-  const location = data.query
-  if (location?.resortId !== resort.id) return t('查询点与当前地点不符，暂不生成雪报。', 'The query point does not match this location; no report is generated.')
-  const point = resort.points.find(p => p.id === location.pointId)
-  const blocked = queryBlockReason(resort, point)
-  if (blocked) return blocked
-  const coordinates = point!.coordinates.value!
-  if (location.lat !== coordinates.lat || location.lon !== coordinates.lon || location.elevation !== point!.elevation.value || location.timezone !== resort.timezone) return t('查询点证据已变更，请重新获取预报后生成雪报。', 'The query point has changed. Reload the forecast to generate a report.')
-  return null
-}
-
-export function dailyReport(data: Forecast, resort: Resort) {
-  const blocked = reportBlockReason(data, resort)
-  if (blocked) return { blocked } as const
-  if (data.dates.length !== 7) return { blocked: t('预报未覆盖完整的七个当地日期。', 'The forecast does not cover seven full local days.') } as const
-  const gaps = ([[t('降雪', 'snowfall'), ['snowfall_sum']], [t('阵风', 'gusts'), ['wind_gusts_10m_max']], [t('气温', 'temperature'), ['temperature_2m_min', 'temperature_2m_max']]] as const)
-    .filter(([, keys]) => keys.some(key => data.dates.some((_, i) => value(data, key, weighted.id, i) === null))).map(([label]) => label)
-  if (gaps.length) return { blocked: t(`七日预报数据不完整，加权综合缺少 ${gaps.join('、')}。`, `The 7-day forecast is incomplete: the weighted blend is missing ${gaps.join(', ')}.`) } as const
-  const today = (field: string) => modelValues(data, field, 0).map(m => m.n)
-  const totals = visibleModels(data).map(m => total(data, m.id)).filter(n => n !== null)
-  return {
-    today: modelValues(data, 'snowfall_sum', 0).map(({ name, n }) => ({ name, snowfall: n })),
-    lowTotal: Math.min(...totals),
-    highTotal: Math.max(...totals),
-    gust: Math.max(...today('wind_gusts_10m_max')),
-    lowTemp: Math.min(...today('temperature_2m_min')),
-    highTemp: Math.max(...today('temperature_2m_max')),
-  }
+  return siteWeather<ForecastPayload>(path, signal, 30000)
 }

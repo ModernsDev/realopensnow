@@ -23,6 +23,7 @@ export default {
     if (url.pathname === '/api/me') return me(request, env, url)
     if (url.pathname.startsWith('/api/')) return api(request, env, ctx, url)
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 })
+    if (url.pathname === '/reports/2026-12-15-ikon-full.html') return Response.redirect(new URL('/#reports/2026-12-15-ikon-full', url), 301)
     const asset = assets.get(url.pathname)
     if (!asset) return new Response('Not found', { status: 404 })
     const [type, base64] = asset

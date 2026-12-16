@@ -1,10 +1,10 @@
 .topbar { background: var(--panel); border-bottom: 1px solid var(--line); }
 .topbar-inner, .page-head-inner, main { width: 100%; max-width: 1440px; margin-inline: auto; padding-inline: 32px; }
-.topbar-inner { display: flex; align-items: center; gap: 36px; min-height: 68px; }
+.topbar-inner { display: flex; align-items: center; gap: 20px; min-height: 68px; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 700; letter-spacing: -.3px; color: var(--ink); text-decoration: none; }
 .brand img { width: 30px; height: 30px; }
 .topbar nav { display: flex; align-self: stretch; gap: 4px; }
-.topbar nav button { border: 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent; border-radius: 0; background: none; padding: 0 14px; color: var(--muted); white-space: nowrap; }
+.topbar nav button { border: 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent; border-radius: 0; background: none; padding: 0 8px; color: var(--muted); white-space: nowrap; }
 .topbar nav button:hover { color: var(--ink); background: none; }
 .topbar nav button.active { color: var(--blue); border-bottom-color: var(--blue); font-weight: 600; }
 .actions { margin-left: auto; display: flex; gap: 10px; }
@@ -19,6 +19,7 @@
 .suggestions .saved { color: var(--gold); font-size: 18px; }
 .suggestions .none { color: var(--muted); cursor: default; }
 .actions button { white-space: nowrap; }
+.actions .account { max-width: 164px; white-space: normal; overflow-wrap: anywhere; }
 button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
 button.primary:hover:not(:disabled) { background: var(--blue-dark); }
 
@@ -233,8 +234,8 @@ td:first-child, th:first-child { text-align: left; }
 .heat-legend i { width: 12px; height: 12px; border-radius: 3px; }
 
 
-@media (max-width: 1320px) {
-  .topbar-inner { flex-wrap: wrap; gap: 0 20px; padding-top: 12px; }
+@media (max-width: 1360px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: 0; padding-top: 12px; }
   .topbar nav { order: 3; width: 100%; margin-top: 8px; }
   .topbar nav button { min-height: 46px; }
   .topbar nav button:first-child { padding-left: 0; }

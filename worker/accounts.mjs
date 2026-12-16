@@ -41,7 +41,7 @@ export async function me(request, env, url) {
     ])
     const row = settings.results[0]
     const { name, email, image } = session.user
-    return json({ user: { name, email, image: image ?? null }, data: row ? {
+    return json({ user: { id: userId, name, email, image: image ?? null }, data: row ? {
       favorites: favorites.results.map(f => f.resort_id),
       compare: JSON.parse(row.compare),
       customLocations: locations.results.map(({ created_on, ...l }) => ({ ...l, createdOn: created_on })),

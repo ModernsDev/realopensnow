@@ -1,0 +1,53 @@
+.page-head.report-head { min-height: 162px; }
+.report-head .page-head-inner { max-width: 1284px; padding-block: 32px; }
+.report-head .snow-mountain { top: 0; }
+.report-head .snow-mountain::after { background: linear-gradient(to top, var(--snow), transparent 18%), linear-gradient(to right, #eaf4fbf5 18%, #eaf4fbc9 40%, transparent 70%); }
+.holiday { max-width: 1220px; margin-inline: auto; font-size: 15px; line-height: 1.65; }
+.holiday-meta, .holiday-routes small { font-size: 14px; color: var(--blue-dark); font-weight: 600; }
+.holiday h2 { margin: 6px 0 8px; font-size: clamp(23px, 3vw, 32px); }
+.holiday p { color: var(--muted); margin-bottom: 0; }
+.holiday header p { max-width: 92ch; font-size: 16px; }
+.holiday-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(330px, 1fr); align-items: start; gap: 22px; margin-block: 22px; }
+.holiday h3 { margin: 0; font-size: 20px; }
+.holiday .detail > h3 { padding: 20px 22px; }
+.holiday .table-scroll { margin: 0; }
+.holiday table { font-size: 15px; }
+.holiday thead th { font-size: 13px; line-height: 1.35; }
+.holiday th:first-child { padding-left: 20px; position: sticky; left: 0; }
+.holiday tbody th { background: var(--panel); padding-block: 4px; }
+.holiday th span { display: inline-block; width: 25px; color: var(--muted); font-size: 13px; }
+.holiday th button { padding: 0 3px 0 0; font-weight: 600; border: 0; background: none; text-align: left; color: var(--blue-dark); }
+.holiday .mobile-pass { display: none; }
+.holiday th button:hover { background: none; text-decoration: underline; }
+.holiday td a { color: var(--ink); font-weight: 600; }
+.holiday td:nth-child(3) a { color: var(--blue); }
+.depth-track { width: 90px; margin: 4px auto 0; background: var(--ice); }
+.depth-track div { height: 4px; background: #4584bd; }
+.holiday-notes, .holiday-routes section { border-top: 1px solid var(--line); padding: 16px 22px; }
+.holiday-notes { font-size: 14px; }
+.holiday-notes p + p { margin-top: 8px; }
+.holiday h4 { margin: 3px 0 8px; font-size: 21px; line-height: 1.25; }
+.holiday dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 12px 0; }
+.holiday dt { color: var(--muted); font-variant-numeric: tabular-nums; }
+.holiday dd { margin: 0; font-weight: 500; }
+.holiday footer { padding: 2px 0 2px 18px; border-left: 3px solid var(--blue); }
+.holiday footer p { margin-top: 6px; }
+@media (max-width: 1050px) {
+  .holiday-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .report-head .page-head-inner { padding-block: 20px; }
+  .report-head .snow-mountain::after { background: linear-gradient(var(--ice) 5%, #e8f1f8da 44%, transparent 77%, var(--snow)); }
+  .report-head h1 { font-size: 27px; }
+  .holiday table { font-size: 14px; }
+  .holiday th:first-child { padding-left: 10px; }
+  .holiday th span { width: 18px; }
+  .holiday th small, .holiday tr > :last-child { display: none; }
+  .holiday th button { min-height: 28px; }
+  .holiday .mobile-pass { display: block; margin-left: 18px; font-size: 12px; font-weight: 400; }
+  .holiday h2 { text-wrap: pretty; }
+  .holiday td, .holiday thead th { padding: 8px 5px; }
+  .holiday thead th { font-size: 12px; }
+  .depth-track { width: 60px; }
+  .holiday .detail > h3, .holiday-notes, .holiday-routes section { padding: 16px; }
+}

@@ -233,7 +233,7 @@ td:first-child, th:first-child { text-align: left; }
 .heat-legend i { width: 12px; height: 12px; border-radius: 3px; }
 
 
-@media (max-width: 1080px) {
+@media (max-width: 1320px) {
   .topbar-inner { flex-wrap: wrap; gap: 0 20px; padding-top: 12px; }
   .topbar nav { order: 3; width: 100%; margin-top: 8px; }
   .topbar nav button { min-height: 46px; }

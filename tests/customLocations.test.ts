@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createLocation, customLocationsKey, customResort, parseCoordinates, readCustomLocations, resolveLocation, saveCustomLocations } from '../src/customLocations.ts'
-import { queryBlockReason, resorts } from '../src/catalog.ts'
-import { dailyReport, forecast, reportBlockReason } from '../src/weather.ts'
+import { queryBlockReason } from '../src/catalog.ts'
+import { forecast } from '../src/weather.ts'
 
 test('GPS decimal, hemisphere and DMS inputs preserve axes and reject malformed pairs', () => {
   for (const text of ['40.588, -111.638', '40.588 -111.638', '40.588，-111.638', 'N40.588° W111.638°', '40.588° N, 111.638° W', 'W111.638 N40.588', '111.638W 40.588N', '111.638 W, 40.588', '40.588, -111.638W']) {
@@ -70,7 +70,7 @@ test('local GPS records survive reload and corrupt or inaccessible storage produ
   assert.match(saveCustomLocations([l], denied)!, /仅在本页有效/)
 })
 
-test('custom forecasts and reports use their supplied resort and retain coordinate evidence', async t => {
+test('custom forecasts use their supplied resort and retain coordinate evidence', async t => {
   const l = createLocation('雪线', { lat: 46.125, lon: -110.25 }, 1432, 'America/Denver')
   const r = customResort(l)
   const [p] = r.points
@@ -88,8 +88,5 @@ test('custom forecasts and reports use their supplied resort and retain coordina
     return Response.json(payload)
   })
   const f = await forecast(r, p)
-  assert.equal(reportBlockReason(f, r), null)
-  assert.match(f.report.blocked!, /七日预报数据不完整/)
-  assert.ok(reportBlockReason(f, resorts[0]))
-  assert.ok(dailyReport({ ...f, query: { ...f.query, resortId: 'alta' } }, r).blocked)
+  assert.deepEqual(f.query, payload.query)
 })

@@ -59,7 +59,7 @@ npm run build:site && npx wrangler d1 migrations apply DB --local && npx wrangle
 
 ## 实现说明
 
-支持 805 个雪场目录项（北美 803 个）、自定义 GPS 地点、个人追踪清单、多模型十四日预报与时段切换、查询点和单位切换、收藏对比与规则雪报。目录与逐字段证据在 `src/catalog.ts`，界面不显示数据来源、许可、API 链接和获取时间。稳定 ID 沿用原型，`chamonix` 仅代表 Les Grands Montets，不代表全谷；Niseko United 的四个雪场、Stowe 的两座山与天气查询点分别记录。
+支持 805 个雪场目录项（北美 803 个）、自定义 GPS 地点、个人追踪清单、多模型十四日预报与时段切换、查询点和单位切换、收藏对比与专题报告。目录与逐字段证据在 `src/catalog.ts`，雪场目录界面不显示数据来源、许可、API 链接和获取时间。稳定 ID 沿用原型，`chamonix` 仅代表 Les Grands Montets，不代表全谷；Niseko United 的四个雪场、Stowe 的两座山与天气查询点分别记录。
 
 2026-11-17 核实：六个手工目录项均提供山脚、山腰、山顶各一个代表性缆车站点。运营方雪道图确认站点和分区，© OpenStreetMap contributors（[ODbL](https://www.openstreetmap.org/copyright)）提供站点经纬度。美国点采用 USGS EPQS 3DEP，日本点采用 Copernicus GLO-30 Public 地表模型，法国点采用 IGN RGE ALTI。以相同坐标采样海拔并取整米，逐点来源和精度说明可在界面查看。Niseko United 三档仅覆盖 Grand HIRAFU，Stowe 三档仅覆盖 Mount Mansfield。Alta 附近 Atwater、Snowbird 同名 NRCS SNOTEL 站提供两个可用参考点，明确为附近测站模型预报，不代表全雪场。NRCS 海拔 feet × 0.3048 换算为米；使用雪场民用时区，不使用测站 dataTimeZone。未核实点在请求和报告入口均被阻止。
 
@@ -91,6 +91,6 @@ npm run build:site && npx wrangler d1 migrations apply DB --local && npx wrangle
 
 公开站的天气数据由 EC2 上的天气后端请求 Open-Meteo，浏览器只请求本站接口。免费发布不配置 API 密钥。改为商业用途前需获得对应 API 许可与服务端密钥并重新审核发布条件。
 
-客户端以数据获取时间起算六小时或雪场当地换日作为失效边界。刷新失败、限流和过期状态在预报、对比与雪报入口均有明确提示。
+客户端以数据获取时间起算六小时或雪场当地换日作为失效边界。刷新失败、限流和过期状态在预报与对比入口均有明确提示。
 
 Cloudflare Worker 日志按 `forecast_client_error` 查看浏览器报告的上游错误与限流。

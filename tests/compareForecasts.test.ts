@@ -1,14 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cell, sortRows } from '../src/compareForecasts.ts'
-import type { ForecastWithReport } from '../src/weather.ts'
+import type { ForecastPayload } from '../src/weather.ts'
 
 const series = (dates: string[], snow: number[]) => ({ dates, daily: { snowfall_sum_gfs_seamless: snow } })
 const f = {
   past: series(['2026-12-11', '2026-12-12'], [1, 2]),
   extended: series(['2026-12-13', '2026-12-14'], [3, 4]),
   periods: { ...series(['2026-12-12-night', '2026-12-13-night'], [5, 6]), daily: { snowfall_sum_gfs_seamless: [5, 6], rain_sum_gfs_seamless: [0, 0], wet_snowfall_sum_gfs_seamless: [0, 0] } },
-} as unknown as ForecastWithReport
+} as unknown as ForecastPayload
 
 test('heatmap cells read past days, forecast days and the night before each morning', () => {
   assert.deepEqual([-2, -1, 0, 1, 2].map(o => cell(f, 'snow', 'gfs_seamless', o).value), [1, 2, 3, 4, null])

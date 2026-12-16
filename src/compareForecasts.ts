@@ -1,4 +1,4 @@
-import { value, type DailySeries, type ForecastWithReport } from './weather.ts'
+import { value, type DailySeries, type ForecastPayload } from './weather.ts'
 import { snowQuality, type SnowGrade } from './snowQuality.ts'
 
 export type Metric = 'snow' | 'powder' | 'quality' | 'temp' | 'wind'
@@ -7,7 +7,7 @@ export type SortKey = 'summary' | number
 const gradeScore: Record<SnowGrade, number> = { unknown: 0, none: 0, light: 1, good: 2, excellent: 3, wet: -1, rain: -2 }
 export const ascending: Record<Metric, boolean> = { snow: false, powder: false, quality: false, temp: true, wind: true }
 
-export function dayAt(f: ForecastWithReport, offset: number): [DailySeries, number] | null {
+export function dayAt(f: ForecastPayload, offset: number): [DailySeries, number] | null {
   if (offset < 0) {
     const i = f.past.dates.length + offset
     return i >= 0 ? [f.past, i] : null
@@ -15,7 +15,7 @@ export function dayAt(f: ForecastWithReport, offset: number): [DailySeries, numb
   return offset < f.extended.dates.length ? [f.extended, offset] : null
 }
 
-export function cell(f: ForecastWithReport, metric: Metric, model: string, offset: number): Cell {
+export function cell(f: ForecastPayload, metric: Metric, model: string, offset: number): Cell {
   if (metric === 'powder') {
     const evening = dayAt(f, offset - 1)
     const i = evening ? f.periods.dates.indexOf(`${evening[0].dates[evening[1]]}-night`) : -1

@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rangeSeries, dailyReport, forecastExpired, forecast, spread, value, type Forecast } from '../src/weather.ts'
+import { rangeSeries, forecastExpired, forecast, spread, value, type Forecast } from '../src/weather.ts'
 import { resorts } from '../src/catalog.ts'
 
-test('forecast reads the site API, rebuilds the report and shows the API error text', async t => {
+test('forecast reads the site API and shows the API error text', async t => {
   const [resort, point] = [resorts[0], resorts[0].points[3]]
   const { lat, lon } = point.coordinates.value!
   const payload = { dates: ['2026-11-17'], daily: {}, query: { resortId: resort.id, pointId: point.id, lat, lon, elevation: point.elevation.value!, timezone: resort.timezone } } as unknown as Forecast
@@ -13,7 +13,7 @@ test('forecast reads the site API, rebuilds the report and shows the API error t
     return Response.json(payload)
   })
   const data = await forecast(resort, point)
-  assert.deepEqual(data.report, dailyReport(payload, resort))
+  assert.deepEqual(data, payload)
   fetch.mock.mockImplementationOnce(async () => Response.json({ error: '天气服务暂不可用，请稍后重试。' }, { status: 502 }))
   await assert.rejects(forecast(resort, point), /天气服务暂不可用/)
   fetch.mock.mockImplementationOnce(async () => new Response('', { status: 503 }))
@@ -55,7 +55,7 @@ test('timeline ranges split into past days before today and forecast days from t
 })
 
 test('model agreement labels describe snowfall spread across visible models', async () => {
-  const { agreement, snowAgreement, totalAgreement } = await import('../src/weather.ts')
+  const { agreement, snowAgreement } = await import('../src/weather.ts')
   assert.equal(agreement([5]), null)
   assert.deepEqual(agreement([0, 0.5, 1.5]), { level: 'agree', count: 3 })
   assert.deepEqual(agreement([10, 12, 14]), { level: 'agree', count: 3 })
@@ -64,6 +64,4 @@ test('model agreement labels describe snowfall spread across visible models', as
   assert.deepEqual(agreement([0, 0, 0, 4]), { level: 'uncertain', count: 4 })
   const f = { dates: ['a', 'b'], hidden: ['icon_seamless'], daily: { snowfall_sum_ecmwf_ifs025: [0, 10], snowfall_sum_gfs_seamless: [0, 2], snowfall_sum_icon_seamless: [30, 30], snowfall_sum_gem_global: [5, null] } }
   assert.deepEqual(snowAgreement(f, 0), { level: 'uncertain', count: 3 })
-  assert.deepEqual(totalAgreement(f), { level: 'split', count: 2 })
-  assert.deepEqual(totalAgreement(f, [0]), { level: 'uncertain', count: 3 })
 })

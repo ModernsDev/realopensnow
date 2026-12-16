@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { stripTypeScriptTypes } from 'node:module'
 import { catalogDocument } from './catalog-document.mjs'
 
-const files = ['index.html', 'favicon.svg', 'privacy.html', ...readdirSync('dist/assets').map(name => `assets/${name}`)]
+const reports = readdirSync('dist/reports').filter(name => name.endsWith('.html')).map(name => `reports/${name}`)
+const files = ['index.html', 'favicon.svg', 'privacy.html', ...reports, ...readdirSync('dist/assets').map(name => `assets/${name}`)]
 const types = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', woff: 'font/woff', woff2: 'font/woff2' }
 const assets = files.map(file => [file === 'index.html' ? '/' : `/${file}`, [types[file.split('.').at(-1)], readFileSync(`dist/${file}`).toString('base64')]])
 const { digest, resorts } = catalogDocument()

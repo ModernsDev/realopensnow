@@ -12,27 +12,27 @@ const seven = t('7 天', '7 days')
 const shared = t('共享 7 天', '7 shared')
 const unlimited = t('不限', 'Unlimited')
 const rows: Row[] = [
-  ['alta', 'Alta', 'UT', 147, 8, 79, shared, 'alta', utah],
-  ['snowbird', 'Snowbird', 'UT', 137, [1, 2], 64, shared, 'snowbird', utah],
-  ['ca-bc-revelstoke-mountain-resort', 'Revelstoke', 'BC', 118, 13, null, seven, 'revelstoke', 'https://www.revelstokemountainresort.com/internal/printable-avalanche-report/'],
-  ['us-ut-brighton-resort', 'Brighton', 'UT', 112, 6, 78, seven, 'brighton', utah],
-  ['us-wy-jackson-hole-mountain-resort', 'Jackson Hole', 'WY', [94, 122], [3, 7], 48, seven, 'jackson-hole', 'https://www.jacksonhole.com/mountain-report'],
-  ['ca-ab-banff-sunshine-village', 'Banff Sunshine', 'AB', 99, [1, 2], 51, shared, 'banff_sunshine', canada],
-  ['us-ut-solitude-mountain-resort', 'Solitude', 'UT', 94, [2, 4], 48, unlimited, 'solitude', utah],
-  ['us-ut-snowbasin-resort', 'Snowbasin', 'UT', 91, 5, 52, seven, 'snowbasin', utah],
-  ['us-mt-big-sky-resort', 'Big Sky', 'MT', 89, 0, 63, seven, 'big-sky', 'https://www.onthesnow.com/montana/big-sky-resort/skireport'],
-  ['ca-bc-sun-peaks-resort', 'Sun Peaks', 'BC', [74, 86], 11, null, seven, 'sun_peaks', 'https://www.sunpeaksresort.com/ski-ride/weather-conditions-cams/weather-snow-report'],
-  ['ca-ab-lake-louise-ski-area', 'Lake Louise', 'AB', 65, [0, 2], null, shared, 'lake_louise', canada],
-  ['us-co-steamboat-ski-resort', 'Steamboat', 'CO', [56, 97], [3, 5], 19, unlimited, 'steamboat', 'https://www.onthesnow.com/colorado/steamboat/skireport'],
+  ['alta', 'Alta', 'UT', 142, 3, 93, shared, 'alta', utah],
+  ['snowbird', 'Snowbird', 'UT', 140, 3, 78, shared, 'snowbird', utah],
+  ['us-ut-brighton-resort', 'Brighton', 'UT', 124, 8, 95, seven, 'brighton', utah],
+  ['ca-bc-revelstoke-mountain-resort', 'Revelstoke', 'BC', 116, 13, null, seven, 'revelstoke', 'https://www.revelstokemountainresort.com/internal/printable-avalanche-report/'],
+  ['us-wy-jackson-hole-mountain-resort', 'Jackson Hole', 'WY', [89, 127], 12, 50, seven, 'jackson-hole', 'https://www.onthesnow.com/wyoming/jackson-hole/skireport'],
+  ['ca-ab-banff-sunshine-village', 'Banff Sunshine', 'AB', 100, 1, 51, shared, 'banff_sunshine', canada],
+  ['us-ut-solitude-mountain-resort', 'Solitude', 'UT', 94, 3, 65, unlimited, 'solitude', utah],
+  ['us-ut-snowbasin-resort', 'Snowbasin', 'UT', 91, 2, 77, seven, 'snowbasin', utah],
+  ['us-mt-big-sky-resort', 'Big Sky', 'MT', 84, 1, 70, seven, 'big-sky', 'https://www.onthesnow.com/montana/big-sky-resort/skireport'],
+  ['ca-bc-sun-peaks-resort', 'Sun Peaks', 'BC', 83, 6, 42, seven, 'sun_peaks', canada],
+  ['ca-ab-lake-louise-ski-area', 'Lake Louise', 'AB', 62, [1, 2], 24, shared, 'lake_louise', canada],
+  ['us-co-steamboat-ski-resort', 'Steamboat', 'CO', [53, 91], 6, 15, unlimited, 'steamboat', 'https://www.onthesnow.com/colorado/steamboat/skireport'],
 ]
 
 export function HolidayReport({ unit }: { unit: Units['snow'] }) {
   const amount = (value: Amount) => (Array.isArray(value) ? value : [value]).map(n => Number(snow(n, unit))).join('–')
   return <article className="holiday">
     <header>
-      <div className="holiday-meta"><a href="#reports">← {t('专题报告', 'Reports')}</a>　/　{t('2026 年 12 月 15 日快照', 'Snapshot · Dec 15, 2026')}</div>
+      <div className="holiday-meta"><a href="#reports">← {t('专题报告', 'Reports')}</a>　/　{t('2026 年 12 月 18 日快照', 'Snapshot · Dec 18, 2026')}</div>
       <h2>{t('先滑犹他，跨年去 Jackson Hole', 'Start in Utah, then head to Jackson Hole for New Year’s')}</h2>
-      <p>{t('Alta 和 Snowbird 的雪底最厚，适合先滑。Jackson Hole 只开了约一半雪道，留到后半程能多等一轮雪。如果开放范围没有扩大，就留在犹他。', 'Alta and Snowbird have the deepest reported snow. Jackson Hole has about half its runs open, so give it another week to fill in. Stay in Utah if terrain stays limited.')}</p>
+      <p>{t('Alta 和 Snowbird 雪底最厚，Alta、Brighton 已开放九成以上雪道，适合先滑。Jackson Hole 仍只开一半，但圣诞周新雪预报在美国几场中最多，留到后半程。如果开放范围没有扩大，就留在犹他。', 'Alta and Snowbird have the deepest snow, and Alta and Brighton have more than 90% of runs open, so start there. Jackson Hole is still half open but has the most forecast snow of the US resorts over Christmas, so save it for the second half. Stay in Utah if terrain stays limited.')}</p>
       <div className="holiday-scope">
         <strong>{t('选场前提', 'Scope and assumptions')}</strong>
         <p>{t('12/23 至 1/4 共 13 天，含往返。只选美西与加西的 Ikon Full 雪场，排除加州、华盛顿州、俄勒冈州和 BC 沿海。可换住宿，两条主要路线各留一天自驾转场，可从不同机场进出。', 'The 13 days from Dec 23 to Jan 4 include travel. Only Ikon Full resorts in the western US and Canada are considered, excluding California, Washington, Oregon and coastal BC. Both main routes allow a day to drive between stays and use different arrival and departure airports.')}</p>
@@ -46,7 +46,7 @@ export function HolidayReport({ unit }: { unit: Units['snow'] }) {
           <table>
             <thead><tr>
               <th scope="col">{t('雪场', 'Resort')}</th>
-              <th scope="col">{t('积雪', 'Depth')} ({unit})<br />12/15</th>
+              <th scope="col">{t('积雪', 'Depth')} ({unit})<br />12/18</th>
               <th scope="col">{t('预计新雪', 'Forecast')} ({unit})<br />12/23–28</th>
               <th scope="col">{t('雪道开放', 'Runs open')}</th>
               <th scope="col">Ikon Full</th>
@@ -97,18 +97,18 @@ export function HolidayReport({ unit }: { unit: Units['snow'] }) {
             <dt>12/30–1/3</dt><dd>Revelstoke</dd>
             <dt>1/4</dt><dd>{t('经 Kelowna 返程', 'Return via Kelowna')}</dd>
           </dl>
-          <p>{t('Revelstoke 高山地形开放有限，12/15 仍须乘缆车下山。若周末实测新增至少 ', 'Revelstoke had limited alpine terrain and required a gondola ride down on Dec 15. Consider Canada if the weekend brings at least ')}{amount(50)} {unit}{t(' 且更多地形开放，优先考虑这条路线。', ' and more terrain opens.')}</p>
+          <p>{t('Revelstoke 过去 7 天下了 39 cm，但高山地形仍未开放，12/18 仍须乘缆车下山。若周末实测新增至少 ', 'Revelstoke got 39 cm in the past week, but the alpine was still closed and required a gondola ride down on Dec 18. Consider Canada if the weekend brings at least ')}{amount(50)} {unit}{t(' 且更多地形开放，优先考虑这条路线。', ' and more terrain opens.')}</p>
         </section>
         <section>
           <small>{t('备选 · 美国', 'Alternative · USA')}</small>
           <h4>Jackson Hole → Big Sky</h4>
-          <p>{t('两场各有 7 天。Big Sky 圣诞周的新雪信号弱，等预报转强再考虑北上。', 'Each resort allows 7 days. Big Sky shows little snow over Christmas, so head north only if the forecast improves.')}</p>
+          <p>{t('两场各有 7 天。Big Sky 已开放七成雪道，但圣诞周的新雪信号弱，等预报转强再考虑北上。', 'Each resort allows 7 days. Big Sky has 70% of runs open but shows little snow over Christmas, so head north only if the forecast improves.')}</p>
         </section>
       </section>
     </div>
     <footer>
-      <h3>{t('12/20–21 再看实际降雪', 'Recheck snowfall on Dec 20–21')}</h3>
-      <p>{t('出发前的风暴可能改变排名。12/18–21，', 'Storms before the trip could change the ranking. On Dec 18–21, the ')}<a href="https://opensnow.com/dailysnow/canadian-rockies/post/45638">{t('加拿大落基山脉', 'Canadian Rockies')}</a>{t('局地可能迎来大雪，具体雪场的累计量仍有分歧。', ' could see heavy snow in places, but resort totals remain uncertain. ')}<a href="https://opensnow.com/dailysnow/jacksonhole/post/45637">Jackson Hole</a>{t(' 有两轮降雪机会，', ' could get two rounds of snow. ')}<a href="https://opensnow.com/dailysnow/utah/post/45645">{t('犹他北部', 'Northern Utah')}</a>{t('下一轮雪可能在 12/21 前后。转场前再核对雪道、停车和道路情况。', ' may see snow around Dec 21. Check terrain, parking and roads before switching resorts.')}</p>
+      <h3>{t('12/20–22 再看实际降雪', 'Recheck snowfall on Dec 20–22')}</h3>
+      <p>{t('出发前的风暴可能改变排名。', 'Storms before the trip could change the ranking. ')}<a href="https://opensnow.com/dailysnow/canadian-rockies/post/45695">{t('加拿大落基山脉', 'The Canadian Rockies')}</a>{t(' 12/18–21 有一串降雪，累计约 30 cm，Lake Louise 和 Banff Sunshine 的开放范围可能扩大。', ' could get about 30 cm from Dec 18–21, which may open more terrain at Lake Louise and Banff Sunshine. ')}<a href="https://opensnow.com/dailysnow/jacksonhole/post/45718">Jackson Hole</a>{t(' 周末有一轮温暖湿重的雪，12/21 冷锋再带来降雪，圣诞节还有一轮机会。', ' gets dense snow this weekend, another round with a cold front on Dec 21 and a possible storm on Christmas. ')}<a href="https://opensnow.com/dailysnow/utah/post/45716">{t('犹他北部', 'Northern Utah')}</a>{t(' 12/21 起有轻粉雪，圣诞节前后可能再来一场。转场前再核对雪道、停车和道路情况。', ' should see light, cold snow from Dec 21 and possibly a storm around Christmas. Check terrain, parking and roads before switching resorts.')}</p>
     </footer>
   </article>
 }

@@ -17,12 +17,13 @@ pub const MODELS: [&str; 12] = [
     "icon_d2",
 ];
 
-pub const VARIABLES: [&str; 5] = [
+pub const VARIABLES: [&str; 6] = [
     "snowfall",
     "temperature_2m",
     "wind_gusts_10m",
     "rain",
     "freezing_level_height",
+    "cloud_cover",
 ];
 
 pub fn model_members(model: &str) -> &'static [&'static str] {
@@ -62,6 +63,7 @@ pub fn snapshot_units() -> Value {
     json!({
         "snowfall_sum": "cm", "temperature_2m_min": "°C", "temperature_2m_max": "°C",
         "wind_gusts_10m_max": "km/h", "rain_sum": "mm", "wet_snowfall_sum": "cm",
-        "freezing_level_height_min": "m", "freezing_level_height_max": "m"
+        "freezing_level_height_min": "m", "freezing_level_height_max": "m",
+        "cloud_cover_mean": "%"
     })
 }

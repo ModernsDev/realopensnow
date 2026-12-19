@@ -75,6 +75,7 @@ enum Operation {
     Sum,
     Min,
     Max,
+    Mean,
 }
 
 fn reduce_column(column: Option<&[Option<f64>]>, groups: &[Vec<usize>], op: Operation) -> Value {
@@ -84,20 +85,24 @@ fn reduce_column(column: Option<&[Option<f64>]>, groups: &[Vec<usize>], op: Oper
             .map(|group| {
                 let column = column?;
                 let initial = match op {
-                    Operation::Sum => 0.0,
+                    Operation::Sum | Operation::Mean => 0.0,
                     Operation::Min => f64::INFINITY,
                     Operation::Max => f64::NEG_INFINITY,
                 };
                 if group.is_empty() {
                     return None;
                 }
-                group.iter().try_fold(initial, |acc, &i| {
+                let total = group.iter().try_fold(initial, |acc, &i| {
                     let n = column[i]?;
                     Some(match op {
-                        Operation::Sum => acc + n,
+                        Operation::Sum | Operation::Mean => acc + n,
                         Operation::Min => acc.min(n),
                         Operation::Max => acc.max(n),
                     })
+                })?;
+                Some(match op {
+                    Operation::Mean => total / group.len() as f64,
+                    _ => total,
                 })
             })
             .collect::<Vec<_>>()
@@ -105,7 +110,7 @@ fn reduce_column(column: Option<&[Option<f64>]>, groups: &[Vec<usize>], op: Oper
 }
 
 fn aggregate_fields(raw: &Hourly<'_>, groups: &[Vec<Vec<usize>>; 2]) -> Value {
-    use Operation::{Max, Min, Sum};
+    use Operation::{Max, Mean, Min, Sum};
     let mut daily = Map::new();
     for model in MODELS {
         let read = |field, unit: &str, allow_negative| -> Option<Vec<Option<f64>>> {
@@ -126,6 +131,7 @@ fn aggregate_fields(raw: &Hourly<'_>, groups: &[Vec<Vec<usize>>; 2]) -> Value {
         let freezing = read("freezing_level_height", "m", true);
         let rain = read("rain", "mm", false);
         let gusts = read("wind_gusts_10m", "km/h", false);
+        let cloud = read("cloud_cover", "%", false);
         let wet = snow.as_ref().zip(temp.as_ref()).map(|(snows, temps)| {
             snows
                 .iter()
@@ -142,6 +148,7 @@ fn aggregate_fields(raw: &Hourly<'_>, groups: &[Vec<Vec<usize>>; 2]) -> Value {
             ("wet_snowfall_sum", &wet, 1, Sum),
             ("freezing_level_height_min", &freezing, 0, Min),
             ("freezing_level_height_max", &freezing, 0, Max),
+            ("cloud_cover_mean", &cloud, 0, Mean),
         ] {
             daily.insert(
                 format!("{field}_{model}"),

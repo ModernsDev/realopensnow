@@ -173,3 +173,30 @@ fn version_token_retained_from_read_through_apply() -> Result<()> {
     assert_eq!(first.expected_version, stale.expected_version);
     Ok(())
 }
+
+#[test]
+fn new_variable_backfills_the_whole_window() -> Result<()> {
+    let fixture = read("stowe-base");
+    let round = &fixture["rounds"][0];
+    let now = round["now"].as_i64().unwrap();
+    let (r, p) = catalog().point("stowe-base").unwrap();
+    let metas = serde_json::from_value(round["metas"].clone())?;
+    let mut row = PointRow {
+        version: 1,
+        config: round["config"].as_str().map(Into::into),
+        state: round["state"].clone(),
+        series: fixture["values"][round["series"].as_u64().unwrap() as usize].clone(),
+        built_date: round["built_date"].as_str().map(Into::into),
+        built: true,
+    };
+    assert!(plan(Some(&row), r, p, &metas, now)?.request.is_none());
+    for entry in row.series["models"].as_object_mut().unwrap().values_mut() {
+        entry["hourly"]
+            .as_object_mut()
+            .unwrap()
+            .shift_remove("cloud_cover");
+    }
+    let next = plan(Some(&row), r, p, &metas, now)?;
+    assert_eq!(next.request.unwrap().from, next.window.start);
+    Ok(())
+}

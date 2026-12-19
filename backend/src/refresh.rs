@@ -186,7 +186,10 @@ pub fn plan<'a>(
                         .is_none_or(|seen| seen < meta.init)
             })
             .collect();
-        let covered = entry["covered_to"].as_i64();
+        let hourly = &series["models"][id]["hourly"];
+        let covered = entry["covered_to"]
+            .as_i64()
+            .filter(|_| VARIABLES.iter().all(|v| hourly.get(*v).is_some()));
         let from = updated
             .iter()
             .map(|m| entry["seen"][*m].as_i64().unwrap_or(window.start))

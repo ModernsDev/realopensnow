@@ -171,6 +171,7 @@ fn hours(start: &str, count: i64, zone: &str) -> Value {
             ("wind_gusts_10m", "km/h", 30.),
             ("rain", "mm", 1.),
             ("freezing_level_height", "m", 1800.),
+            ("cloud_cover", "%", 40.),
         ] {
             let key = format!("{field}_{model}");
             result["hourly_units"][&key] = unit.into();
@@ -299,6 +300,7 @@ fn day_night_fields_and_dst_endpoints() {
         ("freezing_level_height", 25, 3000),
         ("rain", 25, 4),
         ("wind_gusts_10m", 13, 70),
+        ("cloud_cover", 13, 100),
     ] {
         raw["hourly"][format!("{key}_gfs_seamless")][index] = n.into();
     }
@@ -323,6 +325,7 @@ fn day_night_fields_and_dst_endpoints() {
         ("temperature_2m_max_gfs_seamless", [-5, 8, 9]),
         ("freezing_level_height_min_gfs_seamless", [1800, 500, 1800]),
         ("freezing_level_height_max_gfs_seamless", [1800, 1800, 3000]),
+        ("cloud_cover_mean_gfs_seamless", [40, 45, 40]),
     ] {
         assert_json(
             &result["daily"][key],

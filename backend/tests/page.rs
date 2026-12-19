@@ -9,7 +9,7 @@ use realopensnow::{
     },
     catalog::catalog,
     models::MODELS,
-    time::{forecast_dates, forecast_expired, past_dates},
+    time::{forecast_dates, forecast_expired, forecast_window, past_dates},
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -522,4 +522,22 @@ fn missing_snow_stays_distinct_from_zero() {
             .iter()
             .all(Value::is_null)
     );
+}
+
+#[test]
+fn window_end_stays_within_the_upstream_utc_range() {
+    for (now, timezone, end) in [
+        ("2026-12-19T14:59:00Z", "Asia/Tokyo", "2027-01-03T14:00:00Z"),
+        ("2026-12-19T15:15:00Z", "Asia/Tokyo", "2027-01-03T14:00:00Z"),
+        ("2026-12-20T00:15:00Z", "Asia/Tokyo", "2027-01-04T14:00:00Z"),
+        (
+            "2026-12-19T23:15:00Z",
+            "Europe/Paris",
+            "2027-01-03T22:00:00Z",
+        ),
+        ("2026-12-20T03:00:00Z", DENVER, "2027-01-04T06:00:00Z"),
+    ] {
+        let window = forecast_window(ms(now), timezone, 8, 16).unwrap();
+        assert_eq!(window.end, ms(end) / 1000, "{now} {timezone}");
+    }
 }

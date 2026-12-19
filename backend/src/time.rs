@@ -10,6 +10,7 @@ use std::sync::LazyLock;
 
 const HOUR: i64 = 3_600_000;
 const DAY: i64 = 24 * HOUR;
+const UPSTREAM_DAYS: i64 = 16;
 
 pub fn zone(name: &str) -> Result<TimeZone> {
     static DB: LazyLock<TimeZoneDatabase> = LazyLock::new(TimeZoneDatabase::bundled);
@@ -76,7 +77,10 @@ pub struct Window {
 
 pub fn forecast_window(now_ms: i64, timezone: &str, past: i64, days: i64) -> Result<Window> {
     let tz = zone(timezone)?;
-    let today = tz.to_datetime(Timestamp::from_millisecond(now_ms)?).date();
+    let now = Timestamp::from_millisecond(now_ms)?;
+    let today = tz.to_datetime(now).date();
+    let ahead = (today - Offset::UTC.to_datetime(now).date()).get_days();
+    let days = days.min(UPSTREAM_DAYS - i64::from(ahead));
     let base = Offset::UTC
         .to_timestamp(today.at(0, 0, 0, 0))?
         .as_millisecond();

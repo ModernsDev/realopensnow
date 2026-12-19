@@ -25,4 +25,5 @@ export const saveUnits = (units: Units, storage: () => Storage) => storage().set
 
 export const temp = (n: number | null, units: Units) => fixed(n === null || units.temperature === '°C' ? n : n * 9 / 5 + 32)
 export const wind = (n: number | null, units: Units) => fixed(n === null || units.wind === 'km/h' ? n : n / 1.609344)
+export const cloud = (n: number | null) => n === null ? '—' : `${Math.round(n)}%`
 export const elevation = (n: number, units: Units) => Math.round(units.elevation === 'm' ? n : n / 0.3048).toLocaleString(en ? 'en-US' : 'zh-CN')

@@ -34,9 +34,11 @@ export async function forwardWeather(request, env, ctx, url, params, forecastPoi
 
   const target = new URL(url.pathname, env.BACKEND_ORIGIN)
   for (const [key, value] of url.searchParams) if (params.includes(key)) target.searchParams.append(key, value)
+  const hourly = (forecastPoint || url.pathname === '/api/forecast') && url.searchParams.get('hourly') === '1'
+  if (hourly) target.searchParams.set('hourly', '1')
   const headers = new Headers({ 'cf-access-client-id': env.ACCESS_CLIENT_ID, 'cf-access-client-secret': env.ACCESS_CLIENT_SECRET })
   if (request.headers.has('accept-language')) headers.set('accept-language', request.headers.get('accept-language'))
-  const cacheKey = forecastPoint && new Request(`${url.origin}/__cache/forecast/${forecastPoint}?catalog=${catalog.digest}`)
+  const cacheKey = forecastPoint && new Request(`${url.origin}/__cache/forecast/${forecastPoint}?catalog=${catalog.digest}${hourly ? '&hourly=1' : ''}`)
   const unavailable = status => fail(status, '天气服务暂不可用，请稍后重试。', 'The weather service is unavailable. Please try again later.')
   const signal = AbortSignal.timeout(25000)
   let failureStatus = 502

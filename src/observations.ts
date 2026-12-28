@@ -228,6 +228,10 @@ async function response(url: string, signal: AbortSignal) {
 
 export async function getObservations(station: Station, signal: AbortSignal, now = Date.now()): Promise<Observed> {
   const payload = await (await response(station.path, AbortSignal.any([signal, AbortSignal.timeout(10000)]))).json()
+  return parseObservations(station, payload, now)
+}
+
+export function parseObservations(station: Station, payload: unknown, now: number): Observed {
   if (!Array.isArray(payload)) throw new Error(t('观测数据格式异常', 'Observations returned an unexpected format'))
   if (station.triplet) {
     const nws: NwsObservation[] = payload.find((item: { station?: string }) => item?.station === station.nws)?.observations ?? []

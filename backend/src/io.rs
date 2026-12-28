@@ -33,6 +33,7 @@ pub trait Store: Send + Sync + 'static {
     fn tracked_forecast(
         &self,
         point: &str,
+        hourly: bool,
     ) -> impl Future<Output = Result<Option<(PointRow, Value)>>> + Send;
     fn save_stations(
         &self,

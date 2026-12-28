@@ -74,7 +74,7 @@ impl Store for Memory {
             "snapshot":c.snapshot,"at":at,"state":c.state,"fetched":c.fetched,"failed":c.failed,"limited":c.limited}));
         Ok(rows.outcomes.pop_front().unwrap_or(WriteState::Committed))
     }
-    async fn tracked_forecast(&self, _: &str) -> Result<Option<(PointRow, Value)>> {
+    async fn tracked_forecast(&self, _: &str, _: bool) -> Result<Option<(PointRow, Value)>> {
         unreachable!()
     }
     async fn save_stations(&self, rows: &[(String, String)], at: i64) -> Result<()> {

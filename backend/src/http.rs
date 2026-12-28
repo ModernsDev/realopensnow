@@ -12,12 +12,13 @@ use axum::{
 use serde_json::{Value, json};
 
 use crate::{
-    aggregate::{PageQuery, number_string, page_forecast_for, page_source_for},
+    aggregate::{PageQuery, hourly_intervals, number_string, page_forecast_for, page_source_for},
     catalog::catalog,
     demand::{Demand, FetchError, REQUEST_TIMEOUT},
     io::{Get, Store, Upstream, now_ms},
     models::MODELS,
     ready::{ReadyRow, latest_forecast},
+    refresh::response_shape,
     stations::stations,
     time::{forecast_window, iso_ms, local_date, zone},
 };
@@ -240,32 +241,45 @@ async fn cached_page<S: Store, U: Upstream>(
     kind: &'static str,
     query: PageQuery,
     now: i64,
+    hourly: bool,
 ) -> Result<Value, Fault> {
     let source = page_source_for(&query, now).map_err(|_| Fault::Upstream)?;
     let hours = sample_hours(now, &query.timezone, 8, 16)?;
     let requested = iso_ms(now).map_err(|_| Fault::Upstream)?;
     let clock = api.now;
-    Ok(api
+    let mut payload = api
         .demand
         .cached(
             key,
             Get::new(kind, source, MODELS.len(), hours, 20),
             move |reply| {
                 let data = serde_json::from_slice(&reply.body)?;
-                page_forecast_for(&query, &data, &requested, &iso_ms(clock())?)
+                let mut payload = page_forecast_for(&query, &data, &requested, &iso_ms(clock())?)?;
+                payload["hourly"] = hourly_intervals(&data, now)?;
+                Ok(payload)
             },
         )
-        .await?)
+        .await?;
+    if !hourly {
+        payload.as_object_mut().unwrap().shift_remove("hourly");
+    }
+    Ok(payload)
+}
+
+fn include_hourly(params: &HashMap<String, String>) -> bool {
+    params.get("hourly").is_some_and(|flag| flag == "1")
 }
 
 async fn forecast<S: Store, U: Upstream>(
     State(api): State<Shared<S, U>>,
     Path(id): Path<String>,
+    Query(params): Query<HashMap<String, String>>,
 ) -> Result<Json<Value>, Fault> {
+    let hourly = include_hourly(&params);
     let (resort, point) = catalog().point(&id).ok_or(Fault::Missing)?;
     let row = api
         .store
-        .tracked_forecast(&id)
+        .tracked_forecast(&id, hourly)
         .await
         .map_err(|_| Fault::Database)?;
     let now = (api.now)();
@@ -276,9 +290,16 @@ async fn forecast<S: Store, U: Upstream>(
             built_date: row.built_date.as_deref(),
             payload: Some(&payload),
         };
-        if let Some(payload) =
+        if let Some(mut payload) =
             latest_forecast(Some(ready), (resort, point), now).map_err(|_| Fault::Database)?
         {
+            if hourly {
+                let window =
+                    forecast_window(now, &resort.timezone, 8, 16).map_err(|_| Fault::Database)?;
+                let data = response_shape(&row.series, window.end, resort, point)
+                    .map_err(|_| Fault::Database)?;
+                payload["hourly"] = hourly_intervals(&data, now).map_err(|_| Fault::Database)?;
+            }
             return Ok(Json(payload));
         }
     }
@@ -290,6 +311,7 @@ async fn forecast<S: Store, U: Upstream>(
             "page",
             PageQuery::new(resort, point),
             now,
+            hourly,
         )
         .await?,
     ))
@@ -331,7 +353,7 @@ async fn custom<S: Store, U: Upstream>(
     );
     let resort_id = std::mem::take(&mut query.resort_id);
     let point_id = std::mem::take(&mut query.point_id);
-    let mut payload = cached_page(&api, key, "custom", query, now).await?;
+    let mut payload = cached_page(&api, key, "custom", query, now, include_hourly(&params)).await?;
     set_identity(&mut payload, &resort_id, &point_id);
     Ok(Json(payload))
 }

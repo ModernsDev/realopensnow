@@ -4,8 +4,9 @@ use common::{assert_json, fixture};
 use jiff::Timestamp;
 use realopensnow::{
     aggregate::{
-        PageQuery, aggregate_hourly, aggregate_periods, forecast_batch, number_string,
-        page_forecast, page_forecast_for, page_source_for, read_hourly, slice_period,
+        PageQuery, aggregate_hourly, aggregate_periods, forecast_batch, hourly_intervals,
+        number_string, page_forecast, page_forecast_for, page_source_for, read_hourly,
+        slice_period,
     },
     catalog::catalog,
     models::MODELS,
@@ -397,6 +398,13 @@ fn wrong_zone_axis_and_grid_are_rejected() {
 #[test]
 fn incomplete_periods_and_invalid_columns() {
     let mut raw = hours("2026-11-28T14:00:00Z", 11, DENVER);
+    let start = raw["hourly"]["time"][0].as_i64().unwrap() * 1000;
+    for now in [start - 1, start + 24 * 3_600_000] {
+        assert_eq!(
+            hourly_intervals(&raw, now).unwrap(),
+            json!({"time":[], "fields":{}})
+        );
+    }
     fill(&mut raw, "snowfall_gfs_seamless", 0.into());
     raw["hourly"]["snowfall_ecmwf_ifs025"][3] = Value::Null;
     raw["hourly"]["rain_gfs_seamless"][4] = (-1).into();

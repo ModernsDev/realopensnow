@@ -28,6 +28,14 @@ npm run build
 npm run build:site && npx wrangler d1 migrations apply DB --local && npx wrangler dev --local-upstream localhost:8788 --port 8788
 ```
 
+## iPhone App
+
+在仓库根目录用 Node.js 24 运行 `npm ci`，再用 Xcode 26 或更高版本打开 [RealOpenSnow](ios/RealOpenSnow.xcodeproj)，选中同名 Scheme 和 iOS 18 以上的 iPhone 模拟器运行。真机需在 Signing 中选择自己的开发团队。
+
+SwiftUI 负责界面、定位和地图。构建阶段把网页共用的雪场目录、测站解析和多模型算法打包到 App，通过 JavaScriptCore 在本地运行。首次打开预览 Alta，点「使用我的位置」才申请定位。收藏、排序、海拔和单位保存在本机，未收藏的定位坐标不会写入偏好设置。
+
+App 默认连接 `https://snow.moderns.dev/api`。预报接口通过 `?hourly=1` 请求逐小时数据，原版后端仍可显示日预报和昼夜预报。逐小时功能需要同时更新 Rust 服务和 Worker。调试模拟器可在 Scheme 的 Run 环境变量中将 `REALOPENSNOW_LOCAL_PORT` 设为本机 Rust 服务端口，直接使用本地接口。
+
 ## 自行部署
 
 1. 在 Cloudflare 创建 D1 数据库，把 `wrangler.jsonc` 中的 `account_id`、`database_id` 和 `routes` 域名换成你自己的。
@@ -85,7 +93,7 @@ npm run build:site && npx wrangler d1 migrations apply DB --local && npx wrangle
 
 ## 官方站点运维
 
-官方站点 `https://snow.moderns.dev` 通过 GitHub PR 更新，合并到 `main` 后由 Cloudflare Workers Builds 运行 `npm run deploy`。命令构建 Worker、应用 D1 迁移，再部署到自定义域。PR CI 运行测试、lint 和 Wrangler dry-run。`npm run deploy:check` 可在本地执行相同打包校验。排查线上故障时，在 Cloudflare Workers 的部署历史核对 Git 提交和版本；若回滚 Worker，保留已应用的数据库迁移。
+官方站点 `https://snow.moderns.dev` 通过 GitHub PR 更新，合并到 `main` 后由 GitHub Actions 的 Check 工作流运行 `npm run deploy`。命令构建 Worker、应用 D1 迁移，再部署到自定义域。同一工作流向 GHCR 发布天气后端镜像。镜像构建成功后，用 `scripts/deploy-backend-ec2.sh <合并提交 SHA> travel <on|off>` 部署，第三个参数沿用目标环境的 `SNAPSHOT_SLOTS` 设置。PR CI 运行测试、lint 和 Wrangler dry-run。`npm run deploy:check` 可在本地执行相同打包校验。排查线上故障时，在 Cloudflare Workers 的部署历史核对 Git 提交和版本；若回滚 Worker，保留已应用的数据库迁移。
 
 账户：Google 登录由 Better Auth 处理。D1 只存账户数据：个人数据按用户存于 `user_settings`（单位、权重、隐藏模型）、`user_favorites`、`user_locations`。cookie 只保存登录会话。未登录时数据只存在本机；首次登录上传本机数据，之后以云端为准。`GOOGLE_CLIENT_ID` 在 `wrangler.jsonc` 的 vars 中（Google Cloud 项目 realopensnow），线上需配置 Worker secrets `BETTER_AUTH_SECRET`、`GOOGLE_CLIENT_SECRET`，Google OAuth 回调地址为 `https://snow.moderns.dev/api/auth/callback/google`。
 

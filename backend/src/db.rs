@@ -300,10 +300,14 @@ impl Store for Db {
         }
     }
 
-    async fn tracked_forecast(&self, point: &str) -> Result<Option<(PointRow, Value)>> {
+    async fn tracked_forecast(
+        &self,
+        point: &str,
+        hourly: bool,
+    ) -> Result<Option<(PointRow, Value)>> {
         self.connection().await?.query_opt(
-            "SELECT version,config,state,NULL::text AS series,built_date,true AS built,payload FROM snow.points JOIN snow.tracked USING(point) WHERE point=$1 AND payload IS NOT NULL",
-            &[&point],
+            "SELECT version,config,state,CASE WHEN $2 THEN series END AS series,built_date,true AS built,payload FROM snow.points JOIN snow.tracked USING(point) WHERE point=$1 AND payload IS NOT NULL",
+            &[&point,&hourly],
         ).await?.map(|r| Ok((point_row(&r)?, serde_json::from_str(r.try_get("payload")?)?))).transpose()
     }
 

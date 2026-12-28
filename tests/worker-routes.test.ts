@@ -79,6 +79,22 @@ for (const [method, path, query, status] of [
   assert.deepEqual(Object.fromEntries(new Headers(init.headers)), { 'accept-language': 'en-US,en;q=0.9', 'cf-access-client-id': 'client', 'cf-access-client-secret': 'secret' })
 })
 
+test('hourly forecasts are opt-in and have a separate fallback entry', async t => {
+  const { upstream, request, cache } = setup(t)
+  upstream.mock.mockImplementation(async () => Response.json(forecast))
+  await request(point + '?hourly=1&debug=1')
+  await request(point + '?hourly=0')
+  await request('/api/forecast?lat=4&hourly=1')
+  await request('/api/location?lat=4&hourly=1')
+  assert.deepEqual(upstream.mock.calls.map(call => String(call.arguments[0])), [
+    'https://backend.example' + point + '?hourly=1', 'https://backend.example' + point,
+    'https://backend.example/api/forecast?lat=4&hourly=1', 'https://backend.example/api/location?lat=4',
+  ])
+  const keys = cache.put.mock.calls.map(call => call.arguments[0].url)
+  assert.equal(keys.length, 2)
+  assert.notEqual(keys[0], keys[1])
+})
+
 test('unknown points and removed routes never reach the backend', async t => {
   const { env, upstream, request } = setup(t)
   assert.equal((await request('/api/forecast/unknown')).status, 404)

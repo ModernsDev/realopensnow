@@ -90,6 +90,18 @@ struct Matches: Decodable {
 enum Grade: String, Decodable {
     case unknown, none, light, good, excellent, wet, rain
 
+    var shortTitle: String {
+        switch self {
+        case .unknown: "—"
+        case .none: String(localized: "None")
+        case .light: String(localized: "Light")
+        case .good: String(localized: "Good")
+        case .excellent: String(localized: "Excellent")
+        case .wet: String(localized: "Wet")
+        case .rain: String(localized: "Rain")
+        }
+    }
+
     var title: String {
         switch self {
         case .unknown: String(localized: "Unknown")
@@ -101,6 +113,12 @@ enum Grade: String, Decodable {
         case .rain: String(localized: "Rain")
         }
     }
+}
+
+enum WindDirection: String, Decodable {
+    case N, NNE, NE, ENE, E, ESE, SE, SSE, S, SSW, SW, WSW, W, WNW, NW, NNW
+
+    var title: String { NSLocalizedString(rawValue, comment: "") }
 }
 
 enum Agreement: String, Decodable {
@@ -162,6 +180,7 @@ struct Conditions: Decodable {
     let low: Double?
     let high: Double?
     let gust: Double?
+    let windFrom: WindDirection?
     let cloud: Double?
     let rain: Double?
     let freezingLow: Double?
@@ -207,13 +226,15 @@ struct Hour: Identifiable, Decodable {
     let start: Date
     let temperature: Double?
     let snow: Double?
+    let grade: Grade
     let rain: Double?
     let gust: Double?
+    let windFrom: WindDirection?
     let cloud: Double?
     var id: Date { start }
 
     var hasData: Bool {
-        temperature != nil || snow != nil || rain != nil || gust != nil || cloud != nil
+        temperature != nil || snow != nil || rain != nil || gust != nil || windFrom != nil || cloud != nil
     }
 
     func isCurrent(at date: Date) -> Bool {

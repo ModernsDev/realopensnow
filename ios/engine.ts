@@ -1,8 +1,8 @@
 import { resorts, queryBlockReason, searchResorts } from '../src/catalog.ts'
 import { parseCoordinates } from '../src/customLocations.ts'
 import { defaultFavorites } from '../src/favorites.ts'
-import { observationStations, parseObservations } from '../src/observations.ts'
-import { snowQuality } from '../src/snowQuality.ts'
+import { compass, observationStations, parseObservations } from '../src/observations.ts'
+import { snowGrade, snowQuality } from '../src/snowQuality.ts'
 import { models, snowAgreement, value, weighted, type DailySeries, type ForecastPayload, type PeriodSeries } from '../src/weather.ts'
 
 export function catalog() {
@@ -45,13 +45,22 @@ function snowCycles(series: DailySeries, periods: PeriodSeries): DailySeries {
   return { ...series, daily }
 }
 
+function windFrom(series: DailySeries, i: number) {
+  const u = value(series, 'wind_u_10m_mean', weighted.id, i)
+  const v = value(series, 'wind_v_10m_mean', weighted.id, i)
+  if (u === null || v === null || Math.hypot(u, v) < 1e-6) return null
+  const degrees = Math.atan2(-u, -v) * 180 / Math.PI
+  return compass[Math.round((degrees + 360) / 22.5) % 16]
+}
+
 function summary(series: DailySeries, i: number, snowSeries = series) {
   const blend = (field: string) => value(series, field, weighted.id, i)
   const weatherGrade = snowQuality(series, i).grade
   const weatherSnow = blend('snowfall_sum')
   return {
     weatherGrade, weatherSnow, low: blend('temperature_2m_min'), high: blend('temperature_2m_max'),
-    gust: blend('wind_gusts_10m_max'), cloud: blend('cloud_cover_mean'), rain: blend('rain_sum'),
+    gust: blend('wind_gusts_10m_max'), windFrom: windFrom(series, i),
+    cloud: blend('cloud_cover_mean'), rain: blend('rain_sum'),
     freezingLow: blend('freezing_level_height_min'), freezingHigh: blend('freezing_level_height_max'),
     snow: snowSeries === series ? weatherSnow : value(snowSeries, 'snowfall_sum', weighted.id, i),
     grade: snowSeries === series ? weatherGrade : snowQuality(snowSeries, i).grade,
@@ -67,14 +76,16 @@ type HourlyFields = { time: number[]; fields: DailySeries['daily'] }
 
 function hours({ time, fields }: HourlyFields) {
   const series = { dates: time.map(String), daily: fields }
-  return time.map((start, i) => ({
-    start,
-    temperature: value(series, 'temperature_2m_min', weighted.id, i),
-    snow: value(series, 'snowfall_sum', weighted.id, i),
-    rain: value(series, 'rain_sum', weighted.id, i),
-    gust: value(series, 'wind_gusts_10m_max', weighted.id, i),
-    cloud: value(series, 'cloud_cover_mean', weighted.id, i),
-  }))
+  return time.map((start, i) => {
+    const blend = (field: string) => value(series, field, weighted.id, i)
+    const snow = blend('snowfall_sum')
+    const rain = blend('rain_sum')
+    return {
+      start, temperature: blend('temperature_2m_min'), snow, rain,
+      grade: snowGrade(snow, rain, blend('wet_snowfall_sum')),
+      gust: blend('wind_gusts_10m_max'), windFrom: windFrom(series, i), cloud: blend('cloud_cover_mean'),
+    }
+  })
 }
 
 export function forecast(json: string, point: string, timezone: string) {

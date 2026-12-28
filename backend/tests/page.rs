@@ -396,6 +396,37 @@ fn wrong_zone_axis_and_grid_are_rejected() {
 }
 
 #[test]
+fn wind_uses_the_hour_start_and_wet_snow_the_hour_end() {
+    let mut raw = hours("2026-03-08T07:00:00Z", 23, DENVER);
+    let speed = "wind_speed_10m_gfs_seamless";
+    let direction = "wind_direction_10m_gfs_seamless";
+    let u = "wind_u_10m_mean_gfs_seamless";
+    let v = "wind_v_10m_mean_gfs_seamless";
+    raw["hourly_units"][speed] = "km/h".into();
+    raw["hourly_units"][direction] = "°".into();
+    raw["hourly"][speed] = json!(vec![10; 25]);
+    raw["hourly"][direction] = json!(vec![360; 25]);
+    raw["hourly"][direction][1] = 90.into();
+    raw["hourly"][speed][1] = 20.into();
+    raw["hourly"][direction][24] = 180.into();
+    raw["hourly"]["temperature_2m_gfs_seamless"][2] = 0.into();
+    let start = ms("2026-03-08T07:00:00Z");
+    let fields = &hourly_intervals(&raw, start, HourlyRange::Upcoming).unwrap()["fields"];
+    assert_json(&fields[u][0], &json!(-20));
+    assert_json(&fields[v][0], &json!(0));
+    assert_json(&fields[v][1], &json!(-10));
+    assert_json(&fields["wet_snowfall_sum_gfs_seamless"][0], &json!(2.54));
+    let day = daily(&raw, "2026-03-08");
+    assert_json(&day[u][0], &json!(-20. / 23.));
+    assert_json(&day[v][0], &json!(-220. / 23.));
+    raw["hourly"][direction][5] = 361.into();
+    assert!(daily(&raw, "2026-03-08")[u][0].is_null());
+    raw["hourly_units"][direction] = "rad".into();
+    let full = hourly_intervals(&raw, start, HourlyRange::Full).unwrap();
+    assert!(full["fields"].get(v).is_none());
+}
+
+#[test]
 fn incomplete_periods_and_invalid_columns() {
     let mut raw = hours("2026-11-28T14:00:00Z", 11, DENVER);
     let start = raw["hourly"]["time"][0].as_i64().unwrap() * 1000;

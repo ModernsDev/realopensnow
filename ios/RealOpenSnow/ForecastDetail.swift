@@ -98,6 +98,7 @@ struct ForecastDetail: View {
             LabeledContent(point.kind.title, value: units.elevation(point.elevation))
             LabeledContent("Low / High", value: "\(units.temperature(weather.low)) / \(units.temperature(weather.high))")
             LabeledContent("Peak gust", value: units.wind(weather.gust))
+            LabeledContent("Wind from", value: weather.windFrom?.title ?? "—")
             LabeledContent("Cloud cover", value: weather.cloud.map { "\(Int($0.rounded()))%" } ?? "—")
             LabeledContent("Rain", value: units.rain(weather.rain))
             if let low = weather.freezingLow, let high = weather.freezingHigh {

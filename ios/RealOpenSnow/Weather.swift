@@ -66,9 +66,9 @@ struct Place: Identifiable, Codable, Hashable {
     }
 
     func forecastPath(_ point: Point) -> URL {
-        let hours = URLQueryItem(name: "hourly", value: "1")
-        if !isPin { return WeatherAPI.url("forecast/" + point.id, [hours]) }
-        return WeatherAPI.url("forecast", point.coordinates.query + [hours,
+        let hours = [URLQueryItem(name: "hourly", value: "1"), URLQueryItem(name: "hourlyRange", value: "full")]
+        if !isPin { return WeatherAPI.url("forecast/" + point.id, hours) }
+        return WeatherAPI.url("forecast", point.coordinates.query + hours + [
             URLQueryItem(name: "elevation", value: String(point.elevation)),
             URLQueryItem(name: "timezone", value: timezone),
             URLQueryItem(name: "resortId", value: id),
@@ -210,6 +210,10 @@ struct Hour: Identifiable, Decodable {
     let cloud: Double?
     var id: Date { start }
 
+    var hasData: Bool {
+        temperature != nil || snow != nil || rain != nil || gust != nil || cloud != nil
+    }
+
     func isCurrent(at date: Date) -> Bool {
         start <= date && date < start.addingTimeInterval(3600)
     }
@@ -253,6 +257,27 @@ struct Forecast: Decodable {
 
     func nextHours(from now: Date) -> [Hour] {
         Array(hours.lazy.filter { $0.start.addingTimeInterval(3600) > now }.prefix(24))
+    }
+
+    func hourly(on date: String, part: Period.Part?) -> (hours: [Hour], partial: Bool) {
+        let range: Range<Date>
+        if let part {
+            guard let period = period(date, part) else { return ([], false) }
+            range = period.start..<period.end
+        } else {
+            guard let zone = TimeZone(identifier: timezone),
+                  let start = try? Date.ISO8601FormatStyle(timeZone: zone).year().month().day().parse(date)
+            else { return ([], false) }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            guard let day = calendar.dateInterval(of: .day, for: start) else { return ([], false) }
+            range = day.start..<day.end
+        }
+        let selected = hours.filter { range.contains($0.start) }
+        guard selected.contains(where: \.hasData) else { return ([], false) }
+        let expected = ceil(range.upperBound.timeIntervalSince1970 / 3600) - ceil(range.lowerBound.timeIntervalSince1970 / 3600)
+        let partial = selected.count < Int(expected) || selected.contains { !$0.hasData }
+        return (selected, partial)
     }
 
     func isToday(_ now: Date) -> Bool {

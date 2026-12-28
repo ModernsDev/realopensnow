@@ -39,12 +39,14 @@ struct HourlyStrip: View {
     @State private var metric = HourlyMetric.temperature
     let hours: [Hour]
     let place: Place
+    var title: LocalizedStringKey = "Hourly"
+    var partial = false
 
     var body: some View {
         let units = store.units
         VStack(spacing: 0) {
             WeatherHeader {
-                Label("Hourly", systemImage: "clock")
+                Label(title, systemImage: "clock")
                     .weatherHeading()
             } action: {
                 Menu {
@@ -65,33 +67,62 @@ struct HourlyStrip: View {
             }
             .padding(.horizontal, 16)
             Divider().padding(.horizontal, 16)
-            ScrollView(.horizontal) {
-                HStack(spacing: 12) {
-                    ForEach(hours) { hour in
-                        let current = hour.isCurrent(at: store.now)
-                        let interval = place.zone.secondsFromGMT(for: hour.start).isMultiple(of: 3600) ? "j" : "jm"
-                        VStack(spacing: 10) {
-                            Text(current ? String(localized: "Now") : hour.start.local(place.zone, interval))
-                                .font(.subheadline.weight(.medium))
-                            WeatherSymbol(hour.condition(in: place.zone))
-                                .font(.system(size: 23))
-                                .frame(height: 26)
-                            Text(metric.label(hour, units))
-                                .font(.title3.weight(.medium))
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 12) {
+                        ForEach(hours) { hour in
+                            let current = hour.isCurrent(at: store.now)
+                            VStack(spacing: 10) {
+                                Text(current ? String(localized: "Now") : timeLabel(hour.start))
+                                    .font(.subheadline.weight(.medium))
+                                WeatherSymbol(hour.condition(in: place.zone))
+                                    .font(.system(size: 23))
+                                    .frame(height: 26)
+                                Text(metric.label(hour, units))
+                                    .font(.title3.weight(.medium))
+                            }
+                            .lineLimit(1)
+                            .frame(minWidth: 45)
+                            .accessibilityElement(children: .combine)
                         }
-                        .lineLimit(1)
-                        .frame(minWidth: 45)
-                        .accessibilityElement(children: .combine)
+                    }
+                    .padding(.vertical, 15)
+                    .scrollTargetLayout()
+                }
+                .contentMargins(.horizontal, 12, for: .scrollContent)
+                .scrollIndicators(.hidden)
+                .scrollTargetBehavior(.viewAligned)
+                .mask {
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
+                                           .init(color: .black, location: 0.96), .init(color: .clear, location: 1)],
+                                   startPoint: .leading, endPoint: .trailing)
+                }
+                .onAppear {
+                    if let current = hours.first(where: { $0.isCurrent(at: store.now) }), current.id != hours.first?.id {
+                        reader.scrollTo(current.id, anchor: .center)
                     }
                 }
-                .padding(.vertical, 15)
-                .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, 12, for: .scrollContent)
-            .scrollIndicators(.hidden)
-            .scrollTargetBehavior(.viewAligned)
-            .id(place.id)
+            .id(hours.first?.start)
+            if partial {
+                Text("Partial data")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 12)
+            }
         }
         .weatherCard()
+    }
+
+    private func timeLabel(_ date: Date) -> String {
+        let zone = place.zone
+        let repeated = zone.secondsFromGMT(for: date.addingTimeInterval(-3600)) >
+            zone.secondsFromGMT(for: date.addingTimeInterval(3600))
+        let time = zone.secondsFromGMT(for: date).isMultiple(of: 3600) ? "j" : "jm"
+        if repeated, let abbreviation = zone.abbreviation(for: date) {
+            return "\(date.local(zone, time)) \(abbreviation)"
+        }
+        let midnight = date != hours.first?.start && Calendar.current.dateComponents(in: zone, from: date).hour == 0
+        return date.local(zone, midnight ? "E" + time : time)
     }
 }

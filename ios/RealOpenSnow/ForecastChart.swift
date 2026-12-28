@@ -114,7 +114,7 @@ struct ForecastChart: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(day.label("MMMEd")), \(weather.condition().title), \(low) – \(high), \(units.amount(weather.snow))")
-        .accessibilityHint("View day and night details")
+        .accessibilityHint("View hourly, day and night details")
         .accessibilityIdentifier("day-\(day.date)")
     }
 

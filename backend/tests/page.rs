@@ -4,9 +4,9 @@ use common::{assert_json, fixture};
 use jiff::Timestamp;
 use realopensnow::{
     aggregate::{
-        PageQuery, aggregate_hourly, aggregate_periods, forecast_batch, hourly_intervals,
-        number_string, page_forecast, page_forecast_for, page_source_for, read_hourly,
-        slice_period,
+        HourlyRange, PageQuery, aggregate_hourly, aggregate_periods, forecast_batch,
+        hourly_intervals, number_string, page_forecast, page_forecast_for, page_source_for,
+        read_hourly, slice_period,
     },
     catalog::catalog,
     models::MODELS,
@@ -401,7 +401,7 @@ fn incomplete_periods_and_invalid_columns() {
     let start = raw["hourly"]["time"][0].as_i64().unwrap() * 1000;
     for now in [start - 1, start + 24 * 3_600_000] {
         assert_eq!(
-            hourly_intervals(&raw, now).unwrap(),
+            hourly_intervals(&raw, now, HourlyRange::Upcoming).unwrap(),
             json!({"time":[], "fields":{}})
         );
     }

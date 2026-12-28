@@ -114,6 +114,8 @@
 "The saved list could not be read." = "无法读取已保存的收藏。";
 "The weather service sent an invalid response." = "天气服务返回的数据无效。";
 "Today" = "今天";
+"Today %@" = "今天 %@";
+"Today’s snowfall forecast" = "今日预报降雪量";
 "Tonight" = "今晚";
 "Too many requests. Try again in a minute." = "请求过于频繁，请稍后重试。";
 "Trace" = "微量";

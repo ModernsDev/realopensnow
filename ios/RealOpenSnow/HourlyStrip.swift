@@ -1,7 +1,7 @@
 import SwiftUI
 
 private enum HourlyMetric: CaseIterable {
-    case temperature, snow, rain, gust, cloud
+    case snow, temperature, rain, gust, cloud
 
     var name: String {
         switch self {
@@ -36,7 +36,7 @@ private enum HourlyMetric: CaseIterable {
 
 struct HourlyStrip: View {
     @Environment(SnowStore.self) private var store
-    @State private var metric = HourlyMetric.temperature
+    @State private var metric = HourlyMetric.snow
     let hours: [Hour]
     let place: Place
     var title: LocalizedStringKey = "Hourly"

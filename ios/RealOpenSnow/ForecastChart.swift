@@ -25,7 +25,7 @@ struct ForecastChart: View {
     @Environment(SnowStore.self) private var store
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var range = ForecastRange.tenDays
-    @State private var showSnowfall = false
+    @State private var showSnowfall = true
     let place: Place
     let forecast: Forecast
     let currentTemperature: Double?
@@ -113,7 +113,7 @@ struct ForecastChart: View {
             label()
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(day.label("MMMEd")), \(weather.condition().title), \(low) – \(high), \(units.amount(weather.snow))")
+        .accessibilityLabel("\(day.label("MMMEd")), \(units.amount(weather.snow)), \(weather.condition().title), \(low) – \(high)")
         .accessibilityHint("View hourly, day and night details")
         .accessibilityIdentifier("day-\(day.date)")
     }
@@ -132,14 +132,14 @@ struct ForecastChart: View {
                             Text(day.label("d")).font(.subheadline.bold())
                             WeatherSymbol(weather: weather).font(.title3).frame(height: 25)
                             VStack(spacing: 4) {
-                                Text(store.units.snow(weather.snow)).bold()
+                                Text(store.units.snow(weather.snow)).font(.subheadline.bold())
                                 RoundedRectangle(cornerRadius: 4)
                                     .fill(amount > 0 ? weather.grade.color.gradient : Color.white.opacity(0.22).gradient)
                                     .frame(width: 22, height: amount > 0 ? max(4, 68 * amount / scale) : 2)
                                     .opacity(weather.snow == nil ? 0 : 1)
                             }
                             .frame(minHeight: 92, alignment: .bottom)
-                            Text(store.units.temperature(weather.high)).bold()
+                            Text(store.units.temperature(weather.high))
                             Text(store.units.temperature(weather.low)).foregroundStyle(.secondary)
                         }
                         .font(.caption)

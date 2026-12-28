@@ -46,7 +46,6 @@ struct FavoritesScreen: View {
     @Environment(SnowStore.self) private var store
     @State private var adding = false
     @State private var settings = false
-    @State private var edit = false
     @State private var selected: ForecastSelection?
     @State private var period: ComparePeriod = .seven
     @State private var order: SortOrder = .manual
@@ -68,7 +67,7 @@ struct FavoritesScreen: View {
         let list = sorted
         let maximum = max(1, list.compactMap { store.forecast($0) }
             .flatMap { period.days(in: $0) }.compactMap(\.weather.snow).max() ?? 0)
-        ScrollView {
+        List {
             VStack(alignment: .leading, spacing: 17) {
                 header
                 if list.isEmpty {
@@ -115,35 +114,41 @@ struct FavoritesScreen: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    VStack(spacing: 0) {
-                        ForEach(list) { place in
-                            let forecast = store.forecast(place)
-                            let failure = store.failures[store.point(place).id]
-                            NavigationLink(value: place) {
-                                FavoriteRow(place: place, forecast: forecast, snow: amount(place),
-                                            maxSnow: maximum, failure: failure, period: period)
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button("Remove from favorites", systemImage: "star.slash", role: .destructive) {
-                                    store.toggle(place)
-                                }
-                            }
-                            .accessibilityIdentifier("compare-\(place.id)")
-                            if place.id != list.last?.id { Divider().padding(.horizontal, 16) }
-                        }
-                    }
-                    .background(Color.paper, in: RoundedRectangle(cornerRadius: 21))
-                    Text("Totals use local time at each location. Blue is snow, purple is wet snow and orange is rain.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 5)
                 }
             }
-            .padding(.horizontal, 17)
-            .padding(.top, 7)
-            .padding(.bottom, 22)
+            .buttonStyle(.borderless)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+
+            if !list.isEmpty {
+                Section {
+                    ForEach(list) { place in
+                        NavigationLink(value: place) {
+                            FavoriteRow(place: place, forecast: store.forecast(place), snow: amount(place),
+                                        maxSnow: maximum, failure: store.failures[store.point(place).id], period: period)
+                        }
+                        .accessibilityIdentifier("compare-\(place.id)")
+                        .swipeActions(allowsFullSwipe: false) {
+                            Button("Remove from favorites", systemImage: "star.slash", role: .destructive) {
+                                store.toggle(place)
+                            }
+                        }
+                    }
+                    .onMove { from, to in
+                        var reordered = list
+                        reordered.move(fromOffsets: from, toOffset: to)
+                        store.move(reordered)
+                        order = .manual
+                    }
+                } footer: {
+                    Text("Totals use local time at each location. Blue is snow, purple is wet snow and orange is rain.")
+                }
+            }
         }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(17)
+        .contentMargins(.top, 7, for: .scrollContent)
+        .scrollContentBackground(.hidden)
         .background(Color.mist)
         .toolbar(.hidden, for: .navigationBar)
         .refreshable { await store.compare(force: true) }
@@ -157,7 +162,6 @@ struct FavoritesScreen: View {
             }
         }
         .sheet(isPresented: $settings) { SettingsView() }
-        .sheet(isPresented: $edit) { FavoriteEditor() }
         .sheet(item: $selected) { ForecastDetail(selection: $0) }
     }
 
@@ -165,15 +169,11 @@ struct FavoritesScreen: View {
         HStack(spacing: 12) {
             Text("Favorites").font(.largeTitle.bold()).tracking(-0.8).foregroundStyle(Color.ink)
             Spacer()
-            Menu {
-                Button("Edit favorites", systemImage: "list.bullet") { order = .manual; edit = true }
-                    .disabled(store.favorites.isEmpty)
-                Button("Settings", systemImage: "gearshape") { settings = true }
-            } label: {
-                Image(systemName: "ellipsis").font(.headline)
+            Button { settings = true } label: {
+                Image(systemName: "gearshape").font(.headline)
                     .frame(width: 42, height: 42).background(Color.paper, in: Circle())
             }
-            .accessibilityLabel("Manage favorites")
+            .accessibilityLabel("Settings")
             Button { adding = true } label: {
                 Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(.white)
                     .frame(width: 42, height: 42).background(Color.alpine.gradient, in: Circle())
@@ -295,7 +295,6 @@ private struct FavoriteRow: View {
                         .minimumScaleFactor(0.7)
                         .layoutPriority(1)
                 }
-                Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)
             }
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
@@ -343,35 +342,8 @@ private struct FavoriteRow: View {
                 }
             }
         }
-        .padding(.horizontal, 17)
-        .padding(.vertical, 16)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct FavoriteEditor: View {
-    @Environment(SnowStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(store.favorites) { place in Text(place.name) }
-                    .onDelete { indices in
-                        let places = store.favorites
-                        for index in indices { store.toggle(places[index]) }
-                    }
-                    .onMove { from, to in
-                        var ordered = store.favorites
-                        ordered.move(fromOffsets: from, toOffset: to)
-                        store.move(ordered)
-                    }
-            }
-            .environment(\.editMode, .constant(.active))
-            .navigationTitle("Edit favorites")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
     }
 }

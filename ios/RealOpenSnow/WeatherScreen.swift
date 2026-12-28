@@ -55,7 +55,7 @@ struct WeatherScreen: View {
             withAnimation(.easeInOut(duration: 0.2)) { compact = collapsed }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            topBar(temperature: temperature)
+            topBar(today: forecast?.days.first?.weather)
         }
         .background {
             MountainSky(zone: current.zone, now: store.now, cloud: hour?.cloud)
@@ -96,7 +96,7 @@ struct WeatherScreen: View {
         await store.load(current, force: true, observations: true)
     }
 
-    private func topBar(temperature: Double?) -> some View {
+    private func topBar(today: Conditions?) -> some View {
         HStack(spacing: 8) {
             HStack(spacing: 0) {
                 if place == nil {
@@ -134,8 +134,9 @@ struct WeatherScreen: View {
             if compact {
                 VStack(spacing: 2) {
                     Text(current.name).font(.headline)
-                    if let temperature {
-                        Text(store.units.temperature(temperature)).font(.subheadline)
+                    if let today {
+                        Label("Today \(store.units.amount(today.snow))", systemImage: "snowflake")
+                            .font(.subheadline)
                     }
                 }
                 .lineLimit(1)
@@ -214,40 +215,52 @@ private struct WeatherHero: View {
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             elevation
-            if let temperature = hour?.temperature ?? observation?.value {
-                Text(units.temperature(temperature))
-                    .font(.system(size: 94, weight: .thin))
-                    .tracking(-3)
+            if let today {
+                VStack(spacing: 0) {
+                    Label("Today’s snowfall forecast", systemImage: "snowflake")
+                        .font(.headline)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(units.snow(today.snow))
+                            .font(.system(size: 78, weight: .medium, design: .rounded))
+                        if today.snow != nil {
+                            Text(verbatim: units.snowUnit).font(.title.weight(.medium))
+                        }
+                    }
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .padding(.vertical, -6)
-                if let condition = hour?.condition(in: place.zone), condition != .unknown {
-                    Text(condition.title).font(.title2.weight(.medium))
+                    .minimumScaleFactor(0.65)
                 }
-                if hour?.temperature == nil, let time = observation?.observedAt {
-                    Text("Station \(time.local(place.zone, "jm"))").font(.subheadline)
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+            } else if store.isLoading(place) || store.failures[store.point(place).id] == nil {
+                ProgressView("Loading forecast…").tint(.white).padding(.vertical, 40)
+            } else {
+                Text("Forecast unavailable").font(.headline).padding(.vertical, 24)
+            }
+            if let temperature = hour?.temperature ?? observation?.value {
+                HStack(spacing: 6) {
+                    if let condition = hour?.condition(in: place.zone), condition != .unknown {
+                        Text(condition.title)
+                    }
+                    Text(units.temperature(temperature))
+                    if hour?.temperature == nil, let time = observation?.observedAt {
+                        Text("Station \(time.local(place.zone, "jm"))")
+                    }
                 }
+                .font(.headline)
             } else if let active {
                 HStack {
                     WeatherSymbol(weather: active.weather, night: active.part == .night)
+                    Text(active.part == .night ? "Night forecast" : "Day forecast")
                     Text("\(units.temperature(active.weather.low)) – \(units.temperature(active.weather.high))")
                 }
-                .font(.largeTitle)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.vertical, 14)
-                Text(active.part == .night ? "Night forecast" : "Day forecast").font(.headline)
-            } else if store.isLoading(place) || (forecast == nil && store.failures[store.point(place).id] == nil) {
-                ProgressView("Loading forecast…").tint(.white).padding(.vertical, 40)
-            } else if today == nil {
-                Text("Forecast unavailable").font(.headline).padding(.vertical, 24)
+                .font(.headline)
             }
             if let today {
                 HStack(spacing: 14) {
                     Text("High \(units.temperature(today.high))")
                     Text("Low \(units.temperature(today.low))")
                 }
-                .font(.title3.weight(.medium))
+                .font(.subheadline)
                 .padding(.top, 2)
             }
         }
@@ -419,12 +432,6 @@ private struct StationView: View {
                 Divider()
             }
             if let info = store.stations[place.id] {
-                if let temp = info.fresh(info.tempC, at: store.now), let value = temp.value {
-                    LabeledContent("Temperature", value: "\(store.units.temperature(value)) · \(temp.observedAt.local(place.zone, "jm"))")
-                }
-                if let wind = info.fresh(info.windKmh, at: store.now), let value = wind.value {
-                    LabeledContent("Wind", value: "\(store.units.wind(value)) · \(wind.observedAt.local(place.zone, "jm"))")
-                }
                 let snow = info.fresh(info.newSnow, at: store.now)
                 let depth = info.fresh(info.depth, at: store.now)
                 LabeledContent(place.station == "snotel" ? "24 h depth gain" : "24 h new snow", value: reading(snow))
@@ -433,6 +440,12 @@ private struct StationView: View {
                     Text(date.local(place.zone, "MMMdjm")).font(.footnote).foregroundStyle(.secondary)
                 } else {
                     Text("No recent reading").font(.footnote).foregroundStyle(.secondary)
+                }
+                if let temp = info.fresh(info.tempC, at: store.now), let value = temp.value {
+                    LabeledContent("Temperature", value: "\(store.units.temperature(value)) · \(temp.observedAt.local(place.zone, "jm"))")
+                }
+                if let wind = info.fresh(info.windKmh, at: store.now), let value = wind.value {
+                    LabeledContent("Wind", value: "\(store.units.wind(value)) · \(wind.observedAt.local(place.zone, "jm"))")
                 }
             } else if store.stationFailures[place.id] == nil {
                 ProgressView()

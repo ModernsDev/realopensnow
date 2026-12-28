@@ -30,10 +30,10 @@ struct ForecastDetail: View {
                     .pickerStyle(.segmented)
                     if let weather = part == nil ? day?.weather : period?.weather {
                         overview(weather, past: past)
-                        if !weather.models.isEmpty {
+                        if store.showModelComparison && !weather.models.isEmpty {
                             modelChart(weather, past: past)
                         }
-                        Text("Snow quality uses the weighted blend of snowfall, rain and wet snow. The estimated snow level is 300 m below freezing level.")
+                        Text("Snow quality depends on snowfall, rain and the proportion of wet snow. The estimated snow level is 300 m below freezing level.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 6)

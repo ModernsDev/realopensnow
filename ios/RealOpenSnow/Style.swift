@@ -41,15 +41,23 @@ extension Date {
 }
 
 struct WeatherSymbol: View {
-    let weather: Conditions
-    var night = false
+    @Environment(\.colorScheme) private var scheme
+    let condition: WeatherCondition
+
+    init(_ condition: WeatherCondition) { self.condition = condition }
+
+    init(weather: Conditions, night: Bool = false) {
+        condition = weather.condition(night: night)
+    }
 
     var body: some View {
-        Image(systemName: weather.symbol(night: night))
+        let sun: Color = scheme == .dark ? .yellow : .orange
+        let cloud: Color = scheme == .dark ? .white : .alpine
+        let accent: Color = scheme == .dark ? .cyan : .alpine
+        Image(systemName: condition.rawValue)
             .symbolRenderingMode(.palette)
-            .foregroundStyle(weather.symbol(night: night).contains("sun.max") ? Color.orange : Color.alpine,
-                             weather.symbol(night: night).contains("sun") ? Color.orange : weather.grade.color)
-            .accessibilityHidden(true)
+            .foregroundStyle(condition == .sunny ? sun : cloud, condition == .partlySunny ? sun : accent)
+            .accessibilityLabel(condition.title)
     }
 }
 
@@ -66,7 +74,7 @@ struct StarButton: View {
             Image(systemName: saved ? "star.fill" : "star")
                 .foregroundStyle(saved ? Color.orange : (light ? .white : .alpine))
                 .contentTransition(.symbolEffect(.replace))
-                .frame(minWidth: 32, minHeight: 36)
+                .frame(minWidth: light ? 44 : 32, minHeight: light ? 44 : 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -102,7 +110,45 @@ struct PanelTitle: View {
     }
 }
 
+struct WeatherHeader<Title: View, Action: View>: View {
+    @ViewBuilder let title: Title
+    @ViewBuilder let action: Action
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                title.fixedSize()
+                Spacer(minLength: 8)
+                action.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                title
+                action
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 extension View {
+    func weatherCard() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return self
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.ultraThinMaterial, in: shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.7))
+            .foregroundStyle(.white)
+            .tint(.white)
+            .environment(\.colorScheme, .dark)
+    }
+
+    func weatherHeading() -> some View {
+        font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white.opacity(0.82))
+            .frame(minHeight: 44)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     func paperCard() -> some View {
         self.padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)

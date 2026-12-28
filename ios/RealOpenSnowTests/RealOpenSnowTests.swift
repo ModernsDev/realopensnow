@@ -33,6 +33,8 @@ import Testing
     let reopened = SnowStore(catalog: catalog, defaults: defaults)
     #expect(reopened.followsDevice && !reopened.showingDeviceLocation)
     #expect(reopened.place(pin.id) == nil)
+    #expect(!reopened.showModelComparison)
+    initial.showModelComparison = true
     initial.setHome(pin)
     initial.toggle(pin)
     initial.move(initial.favorites.reversed())
@@ -41,9 +43,12 @@ import Testing
     #expect(restored.home == pin)
     #expect(restored.point(resort) == summit)
     #expect(restored.units == .imperial)
+    #expect(restored.showModelComparison)
+    restored.showModelComparison = false
     for place in restored.favorites { restored.toggle(place) }
     let empty = SnowStore(catalog: catalog, defaults: defaults)
     #expect(empty.favorites.isEmpty)
+    #expect(!empty.showModelComparison)
     #expect(!empty.home.isPin && empty.place(pin.id) == nil)
 }
 
@@ -82,14 +87,23 @@ import Testing
     #expect(daily.snowiestNight(from: at, preference: .quality)?.date == "2026-12-09")
     #expect(daily.snowiestNight(from: daily.periods[0].end)?.date == "2026-12-15")
     #expect(daily.periods[0].weather.grade == .wet)
+    #expect(daily.periods[0].weather.condition() == .snow)
     #expect(daily.periods[2].weather.agreement == .wide)
     payload["hourly"] = [
         "time": (0..<31).map { ms - hour / 2 + $0 * hour },
-        "fields": ["temperature_2m_min_ecmwf_ifs025": [-5], "temperature_2m_min_gfs_seamless": [-2]]
+        "fields": ["temperature_2m_min_ecmwf_ifs025": [-5], "temperature_2m_min_gfs_seamless": [-2],
+                   "cloud_cover_mean_ecmwf_ifs025": [5]]
     ] as [String: Any]
     let data = try JSONSerialization.data(withJSONObject: payload)
     let hourly = try await engine.forecast(data, point: "alta-base", timezone: "America/Denver")
     #expect(hourly.nextHours(from: at).first?.temperature == -4)
+    let current = try #require(hourly.hours.first)
+    #expect(current.isCurrent(at: at))
+    #expect(!hourly.hours[1].isCurrent(at: at))
+    #expect(!current.isCurrent(at: at.addingTimeInterval(1800)))
+    let denver = try #require(TimeZone(identifier: hourly.timezone))
+    #expect(current.condition(in: denver) == .clear)
+    #expect(current.condition(in: .gmt) == .sunny)
     let later = hourly.nextHours(from: at.addingTimeInterval(1800))
     #expect(later.count == 24 && later.first?.start == hourly.hours[1].start)
     await #expect(throws: WeatherError.invalid) {

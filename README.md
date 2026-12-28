@@ -32,7 +32,9 @@ npm run build:site && npx wrangler d1 migrations apply DB --local && npx wrangle
 
 在仓库根目录用 Node.js 24 运行 `npm ci`，再用 Xcode 26 或更高版本打开 [RealOpenSnow](ios/RealOpenSnow.xcodeproj)，选中同名 Scheme 和 iOS 18 以上的 iPhone 模拟器运行。真机需在 Signing 中选择自己的开发团队。
 
-SwiftUI 负责界面、定位和地图。构建阶段把网页共用的雪场目录、测站解析和多模型算法打包到 App，通过 JavaScriptCore 在本地运行。首次打开预览 Alta，点「使用我的位置」才申请定位。收藏、排序、海拔和单位保存在本机，未收藏的定位坐标不会写入偏好设置。
+SwiftUI 负责界面、定位和地图。构建阶段把网页共用的雪场目录、测站解析和多模型算法打包到 App，通过 JavaScriptCore 在本地运行。首页展示当前天气、逐小时和 10 天预报。点右上角齿轮，在「高级功能」中打开默认关闭的「多模型对比」，即可在预报详情查看各模型的降雪量，在收藏页查看模型一致性。
+
+首次打开预览 Alta，点左上角定位按钮才申请定位。收藏、排序、海拔、单位和多模型显示偏好保存在本机，未收藏的定位坐标不会写入偏好设置。
 
 App 默认连接 `https://snow.moderns.dev/api`。预报接口通过 `?hourly=1` 请求逐小时数据，原版后端仍可显示日预报和昼夜预报。逐小时功能需要同时更新 Rust 服务和 Worker。调试模拟器可在 Scheme 的 Run 环境变量中将 `REALOPENSNOW_LOCAL_PORT` 设为本机 Rust 服务端口，直接使用本地接口。
 

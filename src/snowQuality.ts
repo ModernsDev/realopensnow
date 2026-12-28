@@ -21,13 +21,17 @@ export function snowQuality(f: DailySeries, i: number): { grade: SnowGrade; wetB
   const snow = value(f, 'snowfall_sum', weighted.id, i)
   const rain = value(f, 'rain_sum', weighted.id, i)
   const wet = value(f, 'wet_snowfall_sum', weighted.id, i)
-  if (snow === null || rain === null || wet === null) return { grade: 'unknown', wetBefore }
-  if (rain >= 1 && rain >= snow / 0.7) return { grade: 'rain', wetBefore }
-  if (snow < 0.1) return { grade: 'none', wetBefore }
-  if (snow < 2.5) return { grade: 'light', wetBefore }
-  if (rain >= 1 || wet / snow >= 0.5) return { grade: 'wet', wetBefore }
-  if (snow >= 12.5 && wet / snow < 0.2 && !wetBefore) return { grade: 'excellent', wetBefore }
-  return { grade: 'good', wetBefore }
+  return { grade: snowGrade(snow, rain, wet, wetBefore), wetBefore }
+}
+
+export function snowGrade(snow: number | null, rain: number | null, wet: number | null, wetBefore = false): SnowGrade {
+  if (snow === null || rain === null || wet === null) return 'unknown'
+  if (rain >= 1 && rain >= snow / 0.7) return 'rain'
+  if (snow < 0.1) return 'none'
+  if (snow < 2.5) return 'light'
+  if (rain >= 1 || wet / snow >= 0.5) return 'wet'
+  if (snow >= 12.5 && wet / snow < 0.2 && !wetBefore) return 'excellent'
+  return 'good'
 }
 
 export function snowLevel(f: DailySeries, i: number): { low: number; high: number } | null {

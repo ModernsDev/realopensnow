@@ -66,8 +66,8 @@ struct DailyForecast: View {
                             ForecastColumn(time: today ? String(localized: "Today") : day.label("EEE"),
                                            date: day.label("Md"), condition: weather.condition(),
                                            temperature: units.temperature(weather.high), low: units.temperature(weather.low),
-                                           snow: weather.snow, rain: weather.rain, gust: weather.gust, cloud: weather.cloud,
-                                           highlighted: today)
+                                           snow: weather.snow, grade: weather.grade, rain: weather.rain,
+                                           gust: weather.gust, windFrom: weather.windFrom, cloud: weather.cloud, highlighted: today)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("day-\(day.date)")
@@ -110,8 +110,8 @@ struct HourlyForecast: View {
                     let now = hour.isCurrent(at: store.now)
                     ForecastColumn(time: now ? String(localized: "Now") : timeLabel(hour.start),
                                    condition: hour.condition(in: zone), temperature: store.units.temperature(hour.temperature),
-                                   snow: hour.snow, rain: hour.rain, gust: hour.gust, cloud: hour.cloud,
-                                   highlighted: now)
+                                   snow: hour.snow, grade: hour.grade, rain: hour.rain,
+                                   gust: hour.gust, windFrom: hour.windFrom, cloud: hour.cloud, highlighted: now)
                 }
             }
             .scrollPosition(id: $leadingHour, anchor: .leading)
@@ -152,8 +152,10 @@ private struct ForecastTable<Columns: View>: View {
                 metric(daily ? "High" : "Temp", units.temperatureUnit)
                 if daily { metric("Low", units.temperatureUnit) }
                 metric("Snowfall", units.snowUnit)
+                Text("Quality")
                 metric("Rain", units.rainUnit)
                 metric("Gust", units.windUnit)
+                Text("Wind from")
                 metric("Cloud", "%")
             }
             .font(.caption.weight(.medium))
@@ -208,8 +210,10 @@ private struct ForecastColumn: View {
     let temperature: String
     var low: String?
     let snow: Double?
+    let grade: Grade
     let rain: Double?
     let gust: Double?
+    let windFrom: WindDirection?
     let cloud: Double?
     let highlighted: Bool
 
@@ -241,8 +245,12 @@ private struct ForecastColumn: View {
             Text(units.snow(snow))
                 .fontWeight(.bold)
                 .foregroundStyle((snow ?? 0) > 0 ? Color.alpine : .ink.opacity(0.6))
+            Text(grade.shortTitle)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(gradeColor)
             Text(units.rain(rain, includeUnit: false))
             Text(units.wind(gust, includeUnit: false))
+            Text(windFrom?.title ?? "—").font(.footnote.weight(.medium))
             Text(clouds ?? "—")
         }
         .font(.subheadline.monospacedDigit())
@@ -255,9 +263,20 @@ private struct ForecastColumn: View {
         .accessibilityLabel([
             time, date, condition.title, "\(temperatureLabel) (\(units.temperatureUnit))",
             "\(String(localized: "Snowfall")) \(units.amount(snow))",
+            "\(String(localized: "Snow quality")) \(grade.title)",
             "\(String(localized: "Rain")) \(units.rain(rain))",
             "\(String(localized: "Peak gust")) \(units.wind(gust))",
+            "\(String(localized: "Wind from")) \(windFrom?.title ?? "—")",
             "\(String(localized: "Cloud cover")) \(clouds.map { $0 + "%" } ?? "—")"
         ].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    private var gradeColor: Color {
+        switch grade {
+        case .unknown, .none: .ink.opacity(0.6)
+        case .light: .ink
+        case .good, .excellent: .alpine
+        case .wet, .rain: grade.color
+        }
     }
 }

@@ -90,14 +90,26 @@ import Testing
     #expect(daily.periods[0].weather.grade == .wet)
     #expect(daily.periods[0].weather.condition() == .snow)
     #expect(daily.periods[2].weather.agreement == .wide)
+    let fields: [String: [Double]] = [
+        "temperature_2m_min_ecmwf_ifs025": [-5], "temperature_2m_min_gfs_seamless": [-2],
+        "cloud_cover_mean_ecmwf_ifs025": [5],
+        "wind_u_10m_mean_ecmwf_ifs025": [1, 5, -4, 0, 10, 1],
+        "wind_v_10m_mean_ecmwf_ifs025": [-10, 0, -4, 0, 0, 1],
+        "wind_u_10m_mean_gfs_seamless": [-2, 5, -4, 0, -20],
+        "wind_v_10m_mean_gfs_seamless": [-10, 0, -4, 0, 0],
+        "snowfall_sum_ecmwf_ifs025": [0, 3, 0, 0.3, 4, 13, 2],
+        "rain_sum_ecmwf_ifs025": [0, 0, 3, 0, 0, 0, 0],
+        "wet_snowfall_sum_ecmwf_ifs025": [0, 3, 0, 0, 0, 0]
+    ]
     payload["hourly"] = [
         "time": (0..<31).map { ms - hour / 2 + $0 * hour },
-        "fields": ["temperature_2m_min_ecmwf_ifs025": [-5], "temperature_2m_min_gfs_seamless": [-2],
-                   "cloud_cover_mean_ecmwf_ifs025": [5]]
+        "fields": fields
     ] as [String: Any]
     let data = try JSONSerialization.data(withJSONObject: payload)
     let hourly = try await engine.forecast(data, point: "alta-base", timezone: "America/Denver")
     #expect(hourly.nextHours(from: at).first?.temperature == -4)
+    #expect(hourly.hours.prefix(6).map(\.windFrom) == [.N, .W, .NE, nil, nil, nil])
+    #expect(hourly.hours.prefix(7).map(\.grade) == [.none, .wet, .rain, .light, .good, .excellent, .unknown])
     let current = try #require(hourly.hours.first)
     #expect(current.isCurrent(at: at))
     #expect(!hourly.hours[1].isCurrent(at: at))
@@ -133,6 +145,7 @@ import Testing
         "snowfall_sum_ecmwf_ifs025": [0, 1], "rain_sum_ecmwf_ifs025": [3, 0],
         "wet_snowfall_sum_ecmwf_ifs025": [0, 0], "temperature_2m_min_ecmwf_ifs025": [-8, -4],
         "temperature_2m_max_ecmwf_ifs025": [3, 2], "wind_gusts_10m_max_ecmwf_ifs025": [42, 16],
+        "wind_u_10m_mean_ecmwf_ifs025": [5, -5], "wind_v_10m_mean_ecmwf_ifs025": [0, 0],
         "cloud_cover_mean_ecmwf_ifs025": [80, 70]
     ]
     let payload: [String: Any] = [
@@ -148,6 +161,7 @@ import Testing
     #expect(today.snow == 9 && today.models.map(\.snow) == [12, 3])
     #expect(today.grade == .good && today.agreement == .split)
     #expect(today.condition() == .rain && today.rain == 3)
+    #expect(today.windFrom == .W && forecast.days[1].weather.windFrom == .E)
     #expect(today.low == -8 && today.high == 3 && today.gust == 42 && today.cloud == 80)
     #expect(forecast.days[1].weather.snow == nil && forecast.days[1].weather.condition() == .snow)
     #expect(forecast.days.prefix(2).snowfall == nil)

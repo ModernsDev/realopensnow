@@ -132,6 +132,22 @@ fn aggregate_fields(raw: &Hourly<'_>, groups: &[Vec<Vec<usize>>; 2]) -> Value {
         let rain = read("rain", "mm", false);
         let gusts = read("wind_gusts_10m", "km/h", false);
         let cloud = read("cloud_cover", "%", false);
+        let wind =
+            read("wind_speed_10m", "km/h", false).zip(read("wind_direction_10m", "°", false));
+        let (u, v) = wind.map_or((None, None), |(speed, direction)| {
+            let (u, v): (Vec<_>, Vec<_>) = speed
+                .into_iter()
+                .zip(direction)
+                .map(|(speed, direction)| match (speed, direction) {
+                    (Some(speed), Some(degrees)) if degrees <= 360.0 => {
+                        let (sin, cos) = degrees.to_radians().sin_cos();
+                        (Some(-speed * sin), Some(-speed * cos))
+                    }
+                    _ => (None, None),
+                })
+                .unzip();
+            (Some(u), Some(v))
+        });
         let wet = snow.as_ref().zip(temp.as_ref()).map(|(snows, temps)| {
             snows
                 .iter()
@@ -149,6 +165,8 @@ fn aggregate_fields(raw: &Hourly<'_>, groups: &[Vec<Vec<usize>>; 2]) -> Value {
             ("freezing_level_height_min", &freezing, 0, Min),
             ("freezing_level_height_max", &freezing, 0, Max),
             ("cloud_cover_mean", &cloud, 0, Mean),
+            ("wind_u_10m_mean", &u, 0, Mean),
+            ("wind_v_10m_mean", &v, 0, Mean),
         ] {
             daily.insert(
                 format!("{field}_{model}"),
@@ -185,8 +203,11 @@ pub fn hourly_intervals(data: &Value, now_ms: i64, range: HourlyRange) -> Result
         [
             "temperature_2m_min_",
             "snowfall_sum_",
+            "wet_snowfall_sum_",
             "rain_sum_",
             "wind_gusts_10m_max_",
+            "wind_u_10m_mean_",
+            "wind_v_10m_mean_",
             "cloud_cover_mean_",
         ]
         .iter()

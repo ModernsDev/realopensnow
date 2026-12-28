@@ -194,7 +194,7 @@ fn new_variable_backfills_the_whole_window() -> Result<()> {
         entry["hourly"]
             .as_object_mut()
             .unwrap()
-            .shift_remove("cloud_cover");
+            .shift_remove("wind_direction_10m");
     }
     let next = plan(Some(&row), r, p, &metas, now)?;
     assert_eq!(next.request.unwrap().from, next.window.start);

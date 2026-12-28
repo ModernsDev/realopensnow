@@ -32,7 +32,7 @@ type Readings = { newSnow: Reading | null; depth: Reading | null; tempC: Measure
 export type DayTemp = { min: number; max: number }
 export type DayWind = { kmh: number; from: string }
 export type Observed = Readings & { daily: Record<string, number>; temps: Record<string, DayTemp>; winds: Record<string, DayWind> }
-const compass = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
+export const compass = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
 type AwdbSeries = {
   stationElement: { elementCode: string; ordinal: number; durationName: string; storedUnitCode: string; derivedData: boolean }
   values: { date: string; value: number | null; qcFlag: string }[]

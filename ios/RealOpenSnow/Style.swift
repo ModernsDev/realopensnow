@@ -64,7 +64,6 @@ struct WeatherSymbol: View {
 struct StarButton: View {
     @Environment(SnowStore.self) private var store
     let place: Place
-    var light = false
 
     var body: some View {
         let saved = store.isFavorite(place)
@@ -72,9 +71,10 @@ struct StarButton: View {
             store.toggle(place)
         } label: {
             Image(systemName: saved ? "star.fill" : "star")
-                .foregroundStyle(saved ? Color.orange : (light ? .white : .alpine))
+                .foregroundStyle(saved ? Color.orange : .alpine)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(minWidth: light ? 44 : 32, minHeight: light ? 44 : 36)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -106,23 +106,42 @@ struct PanelTitle: View {
     init(_ title: LocalizedStringKey) { self.title = title }
 
     var body: some View {
-        Text(title).font(.title3.bold()).foregroundStyle(Color.ink)
+        Text(title)
+            .font(.title3.bold())
+            .foregroundStyle(Color.ink)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-struct WeatherHeader<Title: View, Action: View>: View {
-    @ViewBuilder let title: Title
+struct InfoPanel<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PanelTitle(title)
+            VStack(alignment: .leading, spacing: 13) {
+                content
+            }
+            .foregroundStyle(Color.ink)
+            .paperCard()
+        }
+    }
+}
+
+struct PanelHeader<Action: View>: View {
+    let title: LocalizedStringKey
     @ViewBuilder let action: Action
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack {
-                title.fixedSize()
+                PanelTitle(title).fixedSize()
                 Spacer(minLength: 8)
                 action.fixedSize()
             }
             VStack(alignment: .leading, spacing: 0) {
-                title
+                PanelTitle(title)
                 action
             }
         }
@@ -130,28 +149,78 @@ struct WeatherHeader<Title: View, Action: View>: View {
     }
 }
 
+struct PanelMenuLabel: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let value: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(value)
+            Image(systemName: "chevron.down").font(.caption2.bold())
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(Color.alpine)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .padding(.vertical, textSize.isAccessibilitySize ? 0 : -8)
+    }
+}
+
 extension View {
-    func weatherCard() -> some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        return self
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial, in: shape)
-            .overlay(shape.strokeBorder(.white.opacity(0.14), lineWidth: 0.7))
-            .foregroundStyle(.white)
-            .tint(.white)
-            .environment(\.colorScheme, .dark)
+    func snowAmount() -> some View {
+        font(.system(.title3, design: .rounded, weight: .bold))
+            .foregroundStyle(Color.alpine)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 
-    func weatherHeading() -> some View {
-        font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white.opacity(0.82))
-            .frame(minHeight: 44)
+    func pageTitle() -> some View {
+        font(.largeTitle.bold())
+            .tracking(-0.8)
+            .foregroundStyle(Color.ink)
             .accessibilityAddTraits(.isHeader)
     }
 
-    func paperCard() -> some View {
-        self.padding(18)
+    func roundAction(prominent: Bool = false) -> some View {
+        font(prominent ? .title3.weight(.semibold) : .headline)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(prominent ? Color.white : .alpine)
+            .frame(width: 42, height: 42)
+            .background {
+                if prominent {
+                    Circle().fill(Color.alpine.gradient)
+                } else {
+                    Circle().fill(Color.paper)
+                }
+            }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+    }
+
+    func mountainBanner(_ image: ImageResource, alignment: Alignment = .trailing) -> some View {
+        padding(.horizontal, 18)
+            .padding(.vertical, 19)
+            .frame(maxWidth: .infinity, minHeight: 146, alignment: .leading)
+            .foregroundStyle(.white)
+            .background {
+                GeometryReader { proxy in
+                    Image(image).resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: alignment)
+                        .overlay(LinearGradient(colors: [Color.dusk.opacity(0.94), Color.dusk.opacity(0.53), .clear],
+                                                startPoint: .leading, endPoint: .trailing))
+                        .accessibilityHidden(true)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 23))
+    }
+
+    func paperCard(padding: CGFloat = 18) -> some View {
+        self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    func mistBackground() -> some View {
+        scrollContentBackground(.hidden).background(Color.mist)
     }
 }

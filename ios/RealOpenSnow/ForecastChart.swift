@@ -14,7 +14,7 @@ private enum ForecastRange: CaseIterable {
     var title: String {
         switch self {
         case .week: String(localized: "Next 7 days")
-        case .tenDays: String(localized: "10-Day Forecast")
+        case .tenDays: String(localized: "Next 10 days")
         case .extended: String(localized: "Next 15 days")
         case .history: String(localized: "Past 7 days")
         }
@@ -24,6 +24,7 @@ private enum ForecastRange: CaseIterable {
 struct ForecastChart: View {
     @Environment(SnowStore.self) private var store
     @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .subheadline) private var snowLabelHeight = 24
     @State private var range = ForecastRange.tenDays
     @State private var showSnowfall = true
     let place: Place
@@ -42,8 +43,9 @@ struct ForecastChart: View {
 
     var body: some View {
         let days = days
-        VStack(alignment: .leading, spacing: 0) {
-            WeatherHeader {
+        let units = store.units
+        VStack(alignment: .leading, spacing: 7) {
+            PanelHeader(title: "Daily") {
                 Menu {
                     Picker("Forecast range", selection: $range) {
                         ForEach(ForecastRange.allCases, id: \.self) { range in
@@ -51,55 +53,28 @@ struct ForecastChart: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "calendar")
-                        Text(range.title)
-                        Image(systemName: "chevron.down").font(.caption2.bold())
-                    }
-                    .weatherHeading()
+                    PanelMenuLabel(value: range.title)
                 }
                 .accessibilityIdentifier("forecast-range")
-            } action: {
-                Button {
-                    showSnowfall.toggle()
-                } label: {
-                    Label(showSnowfall ? "Temperature" : "Snowfall",
-                          systemImage: showSnowfall ? "list.bullet" : "chart.bar.fill")
-                        .font(.subheadline.weight(.medium))
-                        .frame(minHeight: 44)
-                }
-                .accessibilityIdentifier("forecast-metric")
             }
-            Divider()
-            if showSnowfall {
-                HStack(spacing: 5) {
-                    Text("Snowfall")
-                    Text(verbatim: store.units.snowUnit)
-                }
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(.secondary)
-                .padding(.top, 10)
-                snowChart(days)
+            Picker("Daily", selection: $showSnowfall) {
+                Text("\(String(localized: "Snowfall")) · \(units.snowUnit)").tag(true)
+                Text("\(String(localized: "Temperature")) · \(units.temperatureUnit)").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("forecast-metric")
+            if days.isEmpty {
+                Text("No data for this period").foregroundStyle(.secondary).paperCard()
             } else {
-                let low = days.compactMap(\.weather.low).min() ?? 0
-                let high = days.compactMap(\.weather.high).max() ?? 0
-                ForEach(days) { day in
-                    let today = day.date == forecast.days.first?.date
-                    dayButton(day) {
-                        DailyRow(day: day, today: today, units: store.units, minimum: low, maximum: high,
-                                 current: today ? currentTemperature : nil)
-                    }
-                    if day.id != days.last?.id { Divider() }
+                chart(days)
+                    .paperCard(padding: 10)
+                    .padding(.top, 7)
+                if range == .history {
+                    Text("Historical estimates from past forecasts")
+                        .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 5)
                 }
-            }
-            if range == .history {
-                Text("Historical estimates from past forecasts")
-                    .font(.footnote).foregroundStyle(.secondary).padding(.vertical, 12)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
-        .weatherCard()
     }
 
     private func dayButton<Content: View>(_ day: SnowDay, @ViewBuilder label: () -> Content) -> some View {
@@ -118,36 +93,43 @@ struct ForecastChart: View {
         .accessibilityIdentifier("day-\(day.date)")
     }
 
-    private func snowChart(_ days: [SnowDay]) -> some View {
+    private func chart(_ days: [SnowDay]) -> some View {
+        let units = store.units
         let scale = max(1, days.compactMap(\.weather.snow).max() ?? 0)
+        let minimum = days.compactMap(\.weather.low).min() ?? 0
+        let maximum = days.compactMap(\.weather.high).max() ?? 0
         return ScrollView(.horizontal) {
-            HStack(alignment: .bottom, spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
                 ForEach(days) { day in
                     let weather = day.weather
-                    let amount = weather.snow ?? 0
                     let today = day.date == forecast.days.first?.date
                     dayButton(day) {
-                        VStack(spacing: 6) {
+                        VStack(spacing: 4) {
                             Text(today ? String(localized: "Today") : day.label("EEE"))
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(today ? Color.alpine : .secondary)
                             Text(day.label("d")).font(.subheadline.bold())
-                            WeatherSymbol(weather: weather).font(.title3).frame(height: 25)
-                            VStack(spacing: 4) {
-                                Text(store.units.snow(weather.snow)).font(.subheadline.bold())
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(amount > 0 ? weather.grade.color.gradient : Color.white.opacity(0.22).gradient)
-                                    .frame(width: 22, height: amount > 0 ? max(4, 68 * amount / scale) : 2)
-                                    .opacity(weather.snow == nil ? 0 : 1)
+                            WeatherSymbol(weather: weather).font(.title3).frame(minHeight: 25)
+                            if showSnowfall {
+                                snowBar(weather, scale: scale)
+                                temperature(weather.high)
+                                temperature(weather.low).foregroundStyle(.secondary)
+                            } else {
+                                temperature(weather.high)
+                                TemperatureRange(low: weather.low, high: weather.high, minimum: minimum, maximum: maximum,
+                                                 current: today ? currentTemperature : nil)
+                                temperature(weather.low).foregroundStyle(.secondary)
+                                Text(units.amount(weather.snow))
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(Color.alpine)
                             }
-                            .frame(minHeight: 92, alignment: .bottom)
-                            Text(store.units.temperature(weather.high))
-                            Text(store.units.temperature(weather.low)).foregroundStyle(.secondary)
                         }
-                        .font(.caption)
+                        .foregroundStyle(Color.ink)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                        .padding(.vertical, 9)
+                        .minimumScaleFactor(0.68)
+                        .padding(.vertical, 7)
                         .containerRelativeFrame(.horizontal, count: textSize.isAccessibilitySize ? 4 : 7, spacing: 0)
-                        .background(today ? Color.white.opacity(0.11) : .clear, in: RoundedRectangle(cornerRadius: 12))
+                        .background(today ? Color.alpine.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 12))
                         .contentShape(Rectangle())
                     }
                 }
@@ -155,95 +137,59 @@ struct ForecastChart: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.viewAligned)
-        .scrollIndicatorsFlash(trigger: range)
-        .padding(.vertical, 10)
+        .scrollIndicatorsFlash(onAppear: true)
         .id(range)
     }
-}
 
-private struct DailyRow: View {
-    @Environment(\.dynamicTypeSize) private var textSize
-    @ScaledMetric(relativeTo: .title3) private var temperatureWidth = 44
-    let day: SnowDay
-    let today: Bool
-    let units: Units
-    let minimum: Double
-    let maximum: Double
-    let current: Double?
-
-    var body: some View {
-        let weather = day.weather
-        let layout = textSize >= .xxxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) :
-            AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            HStack(spacing: textSize >= .xxxLarge ? 14 : 0) {
-                Text(today ? String(localized: "Today") : day.label("EEE"))
-                    .frame(minWidth: 62, alignment: .leading)
-                VStack(spacing: 1) {
-                    WeatherSymbol(weather: weather).font(.title2)
-                    if weather.snow != 0 {
-                        Text(units.amount(weather.snow))
-                            .foregroundStyle(Color(red: 0.48, green: 0.89, blue: 1))
-                            .font(.caption.weight(.semibold))
-                    }
-                }
-                .frame(minWidth: 60)
-            }
-            HStack(spacing: 9) {
-                Text(units.temperature(weather.low))
-                    .foregroundStyle(.white.opacity(0.72))
-                    .frame(width: temperatureWidth, alignment: .trailing)
-                TemperatureBar(low: weather.low, high: weather.high, minimum: minimum, maximum: maximum, current: current)
-                Text(units.temperature(weather.high))
-                    .frame(width: temperatureWidth, alignment: .trailing)
-            }
-            .monospacedDigit()
+    private func snowBar(_ weather: Conditions, scale: Double) -> some View {
+        let amount = weather.snow ?? 0
+        let barHeight: CGFloat = 52
+        return VStack(spacing: 4) {
+            Text(store.units.snow(weather.snow))
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(amount > 0 ? Color.alpine : .secondary)
+            RoundedRectangle(cornerRadius: 4)
+                .fill(amount > 0 ? weather.grade.color.gradient : Color.secondary.opacity(0.22).gradient)
+                .frame(width: 21, height: amount > 0 ? max(4, barHeight * amount / scale) : 2)
+                .opacity(weather.snow == nil ? 0 : 1)
         }
-        .font(.title3.weight(.medium))
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-        .padding(.vertical, textSize.isAccessibilitySize ? 12 : 5)
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
+        .frame(minHeight: barHeight + snowLabelHeight, alignment: .bottom)
+    }
+
+    private func temperature(_ value: Double?) -> some View {
+        Text(store.units.temperature(value)).font(.footnote.monospacedDigit().weight(.medium))
     }
 }
 
-private struct TemperatureBar: View {
+private struct TemperatureRange: View {
     let low: Double?
     let high: Double?
     let minimum: Double
     let maximum: Double
     let current: Double?
 
-    private func color(_ celsius: Double) -> Color {
-        Color(hue: min(0.62, max(0.02, (170 - celsius * 4.5) / 360)), saturation: 0.68, brightness: 1)
-    }
-
     var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let position = { (value: Double) in
-                maximum > minimum ? (value - minimum) / (maximum - minimum) * width : width / 2
-            }
-            ZStack(alignment: .leading) {
-                Capsule().fill(.black.opacity(0.2))
-                if let low, let high, high >= low {
-                    let length = min(width, max(6, position(high) - position(low)))
-                    Capsule()
-                        .fill(.linearGradient(colors: [color(low), color(high)], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: length)
-                        .offset(x: min(width - length, max(0, position((low + high) / 2) - length / 2)))
-                    if let current, (low...high).contains(current) {
-                        Circle().fill(.white)
-                            .overlay(Circle().stroke(Color.dusk.opacity(0.75), lineWidth: 1.5))
-                            .frame(width: 8, height: 8)
-                            .offset(x: position(current) - 4)
-                    }
+        let height: CGFloat = 58
+        let position = { (value: Double) in
+            maximum > minimum ? (maximum - value) / (maximum - minimum) * height : height / 2
+        }
+        ZStack(alignment: .top) {
+            Capsule().fill(Color.secondary.opacity(0.1))
+            if let low, let high, high >= low {
+                let length = max(6, position(low) - position(high))
+                Capsule()
+                    .fill(Color.alpine.gradient)
+                    .frame(height: length)
+                    .offset(y: min(height - length, max(0, position((high + low) / 2) - length / 2)))
+                if let current, (low...high).contains(current) {
+                    Circle().fill(.white)
+                        .overlay(Circle().stroke(Color.dusk, lineWidth: 1.5))
+                        .frame(width: 8, height: 8)
+                        .offset(y: position(current) - 4)
                 }
             }
-            .frame(height: 6)
         }
-        .frame(minWidth: 36, minHeight: 6, maxHeight: 6)
+        .frame(width: 12, height: height)
         .accessibilityHidden(true)
     }
 }

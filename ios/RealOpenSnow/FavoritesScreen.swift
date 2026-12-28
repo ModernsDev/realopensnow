@@ -148,8 +148,7 @@ struct FavoritesScreen: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(17)
         .contentMargins(.top, 7, for: .scrollContent)
-        .scrollContentBackground(.hidden)
-        .background(Color.mist)
+        .mistBackground()
         .toolbar(.hidden, for: .navigationBar)
         .refreshable { await store.compare(force: true) }
         .task(id: store.favorites.map { store.point($0).id }) { await store.compare() }
@@ -167,16 +166,14 @@ struct FavoritesScreen: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Text("Favorites").font(.largeTitle.bold()).tracking(-0.8).foregroundStyle(Color.ink)
+            Text("Favorites").pageTitle()
             Spacer()
             Button { settings = true } label: {
-                Image(systemName: "gearshape").font(.headline)
-                    .frame(width: 42, height: 42).background(Color.paper, in: Circle())
+                Image(systemName: "gearshape").roundAction()
             }
             .accessibilityLabel("Settings")
             Button { adding = true } label: {
-                Image(systemName: "plus").font(.title3.weight(.semibold)).foregroundStyle(.white)
-                    .frame(width: 42, height: 42).background(Color.alpine.gradient, in: Circle())
+                Image(systemName: "plus").roundAction(prominent: true)
             }
             .accessibilityLabel("Add favorites")
             .accessibilityIdentifier("add-favorites")
@@ -243,19 +240,7 @@ struct FavoritesScreen: View {
                     .font(.headline).padding(.trailing, 72)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 19)
-        .frame(maxWidth: .infinity, minHeight: 146, alignment: .leading)
-        .foregroundStyle(.white)
-        .background {
-            GeometryReader { proxy in
-                Image("FirstLight").resizable().scaledToFill()
-                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .trailing)
-                    .overlay(LinearGradient(colors: [Color.dusk.opacity(0.94), Color.dusk.opacity(0.53), .clear],
-                                            startPoint: .leading, endPoint: .trailing))
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 23))
+        .mountainBanner(.firstLight)
         .overlay(alignment: .topTrailing) {
             if !waiting && !complete {
                 Text("Partial data").font(.caption.bold()).foregroundStyle(.white)
@@ -289,10 +274,7 @@ private struct FavoriteRow: View {
                     ProgressView()
                 } else {
                     Text(store.units.amount(snow))
-                        .font(.system(.title3, design: .rounded, weight: .bold))
-                        .foregroundStyle(Color.alpine)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .snowAmount()
                         .layoutPriority(1)
                 }
             }

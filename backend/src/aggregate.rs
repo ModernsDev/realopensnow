@@ -159,12 +159,24 @@ fn aggregate_fields(raw: &Hourly<'_>, groups: &[Vec<Vec<usize>>; 2]) -> Value {
     daily.into()
 }
 
-pub fn hourly_intervals(data: &Value, now_ms: i64) -> Result<Value> {
+#[derive(Clone, Copy)]
+pub enum HourlyRange {
+    Upcoming,
+    Full,
+}
+
+pub fn hourly_intervals(data: &Value, now_ms: i64, range: HourlyRange) -> Result<Value> {
     let raw = read_hourly(data, data["timezone"].as_str().context("missing timezone")?)?;
-    let start = now_ms.div_euclid(3_600_000) * 3600;
-    let from = raw.times.partition_point(|&time| time < start);
-    let until = (from + 31).min(raw.times.len().saturating_sub(1));
-    if until <= from || raw.times[from] != start {
+    let last = raw.times.len() - 1;
+    let (from, until) = match range {
+        HourlyRange::Full => (0, last),
+        HourlyRange::Upcoming => {
+            let start = now_ms.div_euclid(3_600_000) * 3600;
+            let from = raw.times.binary_search(&start).unwrap_or(last);
+            (from, (from + 31).min(last))
+        }
+    };
+    if until <= from {
         return Ok(json!({"time":[], "fields":{}}));
     }
     let groups = [0, 1].map(|shift| (from..until).map(|i| vec![i + shift]).collect());

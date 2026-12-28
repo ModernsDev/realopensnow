@@ -78,6 +78,7 @@ import Testing
     let daily = try await engine.forecast(JSONSerialization.data(withJSONObject: payload),
                                           point: "alta-base", timezone: "America/Denver")
     #expect(daily.hours.isEmpty)
+    #expect(daily.hourly(on: dates[0], part: nil).hours.isEmpty)
     #expect(daily.fresh(at: at))
     #expect(!daily.fresh(at: at.addingTimeInterval(6 * 3600)))
     #expect(!daily.isToday(at.addingTimeInterval(-3 * 3600)))
@@ -106,9 +107,41 @@ import Testing
     #expect(current.condition(in: .gmt) == .sunny)
     let later = hourly.nextHours(from: at.addingTimeInterval(1800))
     #expect(later.count == 24 && later.first?.start == hourly.hours[1].start)
+    #expect(hourly.hourly(on: dates[0], part: nil).partial)
+    #expect(hourly.hourly(on: dates[2], part: nil).hours.isEmpty)
     await #expect(throws: WeatherError.invalid) {
         try await engine.forecast(data, point: "another-point", timezone: "America/Denver")
     }
+}
+
+@Test func hourlyDetailsFollowLocalDaysAndOvernightPeriods() async throws {
+    let dates = (18...31).map { "2026-10-\($0)" } + ["2026-11-01"]
+    let start = try Date("2026-10-18T06:00:00Z", strategy: .iso8601)
+    let times = (0..<(15 * 24 + 7)).map { (Int(start.timeIntervalSince1970) + $0 * 3600) * 1000 }
+    let periods: [[String: Any]] = [
+        ["date": dates[13], "part": "night", "start": times[330], "end": times[343]],
+        ["date": dates[14], "part": "day", "start": times[343], "end": times[355]],
+        ["date": dates[14], "part": "night", "start": times[355], "end": times.last! + 3_600_000]
+    ]
+    let payload: [String: Any] = [
+        "fetched": start.ISO8601Format(), "timezone": "America/Denver", "query": ["pointId": "alta-base"],
+        "dates": Array(dates.prefix(7)), "extended": ["dates": dates, "daily": [:]] as [String: Any],
+        "past": ["dates": [], "daily": [:]] as [String: Any],
+        "periods": ["periods": periods, "daily": [:]] as [String: Any],
+        "hourly": ["time": times, "fields": ["temperature_2m_min_gfs_seamless": Array(repeating: -5, count: times.count)]] as [String: Any]
+    ]
+    let data = try JSONSerialization.data(withJSONObject: payload)
+    let forecast = try await WeatherEngine.shared.forecast(data, point: "alta-base", timezone: "America/Denver")
+    let last = forecast.hourly(on: dates[14], part: nil)
+    #expect(!last.partial)
+    #expect(last.hours.map(\.start) == forecast.hours[336...360].map(\.start))
+    let overnight = forecast.hourly(on: dates[13], part: .night)
+    #expect(overnight.hours.count == 13 && !overnight.partial)
+    let day = forecast.hourly(on: dates[14], part: .day)
+    let night = forecast.hourly(on: dates[14], part: .night)
+    #expect(day.hours.map(\.start) == forecast.hours[343..<355].map(\.start))
+    #expect(night.hours.map(\.start) == forecast.hours[355...366].map(\.start))
+    #expect(forecast.nextHours(from: start).count == 24)
 }
 
 @Test func stationReadingsExpireAndUseSelectedUnits() async throws {

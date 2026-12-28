@@ -82,17 +82,21 @@ for (const [method, path, query, status] of [
 test('hourly forecasts are opt-in and have a separate fallback entry', async t => {
   const { upstream, request, cache } = setup(t)
   upstream.mock.mockImplementation(async () => Response.json(forecast))
-  await request(point + '?hourly=1&debug=1')
-  await request(point + '?hourly=0')
-  await request('/api/forecast?lat=4&hourly=1')
-  await request('/api/location?lat=4&hourly=1')
+  await request(point + '?hourly=1&debug=1&hourlyRange=invalid')
+  await request(point + '?hourly=0&hourlyRange=full')
+  await request(point + '?hourlyRange=full&hourly=1')
+  await request('/api/forecast?lat=4&hourly=1&hourlyRange=full')
+  await request('/api/location?lat=4&hourly=1&hourlyRange=full')
   assert.deepEqual(upstream.mock.calls.map(call => String(call.arguments[0])), [
     'https://backend.example' + point + '?hourly=1', 'https://backend.example' + point,
-    'https://backend.example/api/forecast?lat=4&hourly=1', 'https://backend.example/api/location?lat=4',
+    'https://backend.example' + point + '?hourly=1&hourlyRange=full',
+    'https://backend.example/api/forecast?lat=4&hourly=1&hourlyRange=full', 'https://backend.example/api/location?lat=4',
   ])
   const keys = cache.put.mock.calls.map(call => call.arguments[0].url)
-  assert.equal(keys.length, 2)
-  assert.notEqual(keys[0], keys[1])
+  assert.equal(new Set(keys).size, 3)
+  upstream.mock.mockImplementation(async () => new Response(null, { status: 503 }))
+  await request(point + '?hourly=1&hourlyRange=full')
+  assert.equal(cache.match.mock.calls[0].arguments[0].url, keys[2])
 })
 
 test('unknown points and removed routes never reach the backend', async t => {

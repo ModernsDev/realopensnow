@@ -18,6 +18,8 @@ struct ForecastDetail: View {
     var body: some View {
         let day = selection.forecast.day(selection.date)
         let past = selection.forecast.past.contains { $0.date == selection.date }
+        let historical = past && (period?.end ?? .distantPast) <= store.now
+        let hourly = selection.forecast.hourly(on: selection.date, part: part)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -29,7 +31,21 @@ struct ForecastDetail: View {
                     }
                     .pickerStyle(.segmented)
                     if let weather = part == nil ? day?.weather : period?.weather {
-                        overview(weather, past: past)
+                        if hourly.hours.isEmpty {
+                            Label("Hourly data unavailable for this period", systemImage: "clock.badge.exclamationmark")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .paperCard()
+                        } else {
+                            HourlyStrip(hours: hourly.hours, place: selection.place,
+                                        title: historical ? "Hourly estimates" : "Hourly forecast", partial: hourly.partial)
+                                .background(
+                                    LinearGradient(colors: [Color(red: 0.13, green: 0.36, blue: 0.61), .dusk],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                )
+                        }
+                        overview(weather, historical: historical)
                         if store.showModelComparison && !weather.models.isEmpty {
                             modelChart(weather, past: past)
                         }
@@ -52,13 +68,13 @@ struct ForecastDetail: View {
         .presentationDragIndicator(.visible)
     }
 
-    private func overview(_ weather: Conditions, past: Bool) -> some View {
+    private func overview(_ weather: Conditions, historical: Bool) -> some View {
         let units = store.units
         let point = store.point(selection.place)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(past && (period?.end ?? .distantPast) <= store.now ? "Historical estimate" : "Snow forecast")
+                    Text(historical ? "Historical estimate" : "Snow forecast")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Text(units.amount(weather.snow))
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))

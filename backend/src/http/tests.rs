@@ -190,9 +190,19 @@ async fn catalog_prefers_ready_tracked_payload_and_reuses_demand_for_unready_poi
     *db.row.lock().unwrap() = None;
     assert_eq!(read(&app, "/api/forecast/alta-top").await, payload);
     assert!(payload.get("hourly").is_none());
+    assert!(payload.get("raw").is_none());
     let with_hours = read(&app, "/api/forecast/alta-top?hourly=1").await;
     assert_eq!(with_hours["hourly"]["time"][0], NOW / 3_600_000 * 3_600_000);
     assert_eq!(with_hours["daily"], payload["daily"]);
+    let full = read(&app, "/api/forecast/alta-top?hourly=1&hourlyRange=full").await;
+    let times = full["hourly"]["time"].as_array().unwrap();
+    let periods = full["periods"]["periods"].as_array().unwrap();
+    assert!(times[0].as_i64().unwrap() <= periods[0]["start"].as_i64().unwrap() - 6 * 3_600_000);
+    assert!(
+        times.last().unwrap().as_i64().unwrap()
+            >= periods.last().unwrap()["end"].as_i64().unwrap() - 3_600_000
+    );
+    assert_eq!(full["daily"], payload["daily"]);
     let (code, _) = send(&app, Method::GET, "/api/forecast/unknown", "en").await;
     assert_eq!(code, StatusCode::NOT_FOUND);
     let calls = source.calls.lock().unwrap();
@@ -242,6 +252,11 @@ async fn tracked_hours_align_instant_temperature_with_the_following_snow_interva
     assert_eq!(hours["fields"]["temperature_2m_min_ecmwf_ifs025"][0], -7.0);
     assert_eq!(hours["fields"]["snowfall_sum_ecmwf_ifs025"][0], 2.0);
     assert!(hours["fields"]["snowfall_sum_ecmwf_ifs025"][1].is_null());
+    let full = &read(&app, "/api/forecast/alta-top?hourly=1&hourlyRange=full").await["hourly"];
+    assert_eq!(full["time"].as_array().unwrap().len(), n - 1);
+    assert_eq!(full["time"][n - 2], (end - 3600) * 1000);
+    assert_eq!(full["fields"]["snowfall_sum_ecmwf_ifs025"][0], 2.0);
+    assert!(full["fields"]["snowfall_sum_ecmwf_ifs025"][1].is_null());
     assert!(
         hours["fields"]
             .get("wind_gusts_10m_max_ecmwf_ifs025")
@@ -263,6 +278,9 @@ async fn custom_coordinates_share_inflight_but_return_distinct_ids() {
     let (a, b) = tokio::join!(read(&app, CUSTOM), read(&app, &other));
     assert!(a.get("hourly").is_none());
     assert_eq!(b["hourly"]["time"].as_array().unwrap().len(), 31);
+    let full = read(&app, &format!("{CUSTOM}&hourly=1&hourlyRange=full")).await;
+    assert_eq!(full["hourly"]["time"].as_array().unwrap().len(), 575);
+    assert_eq!(full["query"], a["query"]);
     assert_eq!(source.calls.lock().unwrap().len(), 1);
     for (p, id) in [(&a, "custom-A"), (&b, "custom-B")] {
         for q in [&p["query"], &p["extended"]["query"]] {

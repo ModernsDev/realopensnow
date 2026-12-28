@@ -40,7 +40,7 @@ struct DailyForecast: View {
     var body: some View {
         let days = days
         let units = store.units
-        ForecastTable(daily: true) {
+        VStack(alignment: .leading, spacing: 4) {
             PanelHeader(title: "Daily") {
                 Menu {
                     Picker("Forecast range", selection: $range) {
@@ -53,35 +53,37 @@ struct DailyForecast: View {
                 }
                 .accessibilityIdentifier("forecast-range")
             }
-        } rows: {
             if days.isEmpty {
-                Text("No data for this period").foregroundStyle(.secondary).padding(.vertical, 10)
-            }
-            ForEach(days) { day in
-                let today = day.date == forecast.days.first?.date
-                let weather = day.weather
-                Button {
-                    select(ForecastSelection(place: place, forecast: forecast, date: day.date))
-                } label: {
-                    ForecastRow(time: today ? String(localized: "Today") : day.label("EEEd"),
-                                condition: weather.condition(),
-                                temperature: "\(units.temperature(weather.low)) / \(units.temperature(weather.high))",
-                                snow: weather.snow, rain: weather.rain, gust: weather.gust, cloud: weather.cloud,
-                                highlighted: today, daily: true)
+                Text("No data for this period").foregroundStyle(.secondary).paperCard(padding: 12)
+            } else {
+                ForecastTable(daily: true) {
+                    ForEach(days) { day in
+                        let today = day.date == forecast.days.first?.date
+                        let weather = day.weather
+                        Button {
+                            select(ForecastSelection(place: place, forecast: forecast, date: day.date))
+                        } label: {
+                            ForecastColumn(time: today ? String(localized: "Today") : day.label("EEE"),
+                                           date: day.label("Md"), condition: weather.condition(),
+                                           temperature: units.temperature(weather.high), low: units.temperature(weather.low),
+                                           snow: weather.snow, rain: weather.rain, gust: weather.gust, cloud: weather.cloud,
+                                           highlighted: today)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("day-\(day.date)")
+                        .accessibilityHint("View hourly forecast and details")
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("day-\(day.date)")
-                .accessibilityHint("View hourly forecast and details")
-                if day.id != days.last?.id { Divider() }
-            }
-            if !days.isEmpty {
-                Divider()
-                Text("Snow 6 am to 6 am · Weather midnight to midnight")
-                    .font(.caption).foregroundStyle(.secondary).padding(.vertical, 6)
-                if range == .history {
-                    Text("Historical estimates from past forecasts")
-                        .font(.caption).foregroundStyle(.secondary).padding(.bottom, 6)
+                .id(range)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Snow 6 am to 6 am · Weather midnight to midnight")
+                    if range == .history {
+                        Text("Historical estimates from past forecasts")
+                    }
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 5)
             }
         }
     }
@@ -89,6 +91,7 @@ struct DailyForecast: View {
 
 struct HourlyForecast: View {
     @Environment(SnowStore.self) private var store
+    @State private var leadingHour: Date?
     let hours: [Hour]
     let place: Place
     var title: LocalizedStringKey = "Hourly"
@@ -96,30 +99,27 @@ struct HourlyForecast: View {
 
     var body: some View {
         let zone = place.zone
-        ForecastTable(daily: false) {
+        VStack(alignment: .leading, spacing: 4) {
             PanelHeader(title: title) {
-                if let first = hours.first {
-                    Text(first.start.local(zone, "MMMEd")).font(.subheadline).foregroundStyle(.secondary)
+                if let date = leadingHour ?? hours.first?.start {
+                    Text(date.local(zone, "MMMEd")).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
-        } rows: {
-            ForEach(hours) { hour in
-                let now = hour.isCurrent(at: store.now)
-                if hour.start != hours.first?.start && Calendar.current.dateComponents(in: zone, from: hour.start).hour == 0 {
-                    Text(hour.start.local(zone, "MMMEd"))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 4)
-                        .accessibilityAddTraits(.isHeader)
+            ForecastTable(daily: false) {
+                ForEach(hours) { hour in
+                    let now = hour.isCurrent(at: store.now)
+                    ForecastColumn(time: now ? String(localized: "Now") : timeLabel(hour.start),
+                                   condition: hour.condition(in: zone), temperature: store.units.temperature(hour.temperature),
+                                   snow: hour.snow, rain: hour.rain, gust: hour.gust, cloud: hour.cloud,
+                                   highlighted: now)
                 }
-                ForecastRow(time: now ? String(localized: "Now") : timeLabel(hour.start),
-                            condition: hour.condition(in: zone), temperature: store.units.temperature(hour.temperature),
-                            snow: hour.snow, rain: hour.rain, gust: hour.gust, cloud: hour.cloud,
-                            highlighted: now, daily: false)
-                if hour.id != hours.last?.id { Divider() }
+            }
+            .scrollPosition(id: $leadingHour, anchor: .leading)
+            .onChange(of: hours.first?.start, initial: true) {
+                leadingHour = hours.first(where: { $0.isCurrent(at: store.now) })?.start ?? hours.first?.start
             }
             if partial {
-                Text("Partial data").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 5)
+                Text("Partial data").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 5)
             }
         }
     }
@@ -132,153 +132,132 @@ struct HourlyForecast: View {
         if repeated, let abbreviation = zone.abbreviation(for: date) {
             return "\(date.local(zone, time)) \(abbreviation)"
         }
-        return date.local(zone, time)
+        let midnight = date != hours.first?.start && Calendar.current.dateComponents(in: zone, from: date).hour == 0
+        return date.local(zone, midnight ? "E" + time : time)
     }
 }
 
-private struct ForecastTable<Heading: View, Rows: View>: View {
+private struct ForecastTable<Columns: View>: View {
     @Environment(SnowStore.self) private var store
-    @Environment(\.dynamicTypeSize) private var textSize
     let daily: Bool
-    @ViewBuilder let heading: Heading
-    @ViewBuilder let rows: Rows
+    @ViewBuilder let columns: Columns
 
     var body: some View {
         let units = store.units
-        VStack(alignment: .leading, spacing: 6) {
-            heading
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                Section {
-                    rows
-                } header: {
-                    if textSize < .xxLarge {
-                        ForecastColumns {
-                            Text(daily ? "Date" : "Time")
-                        } temperature: {
-                            column(daily ? "Low / High" : "Temp", units.temperatureUnit)
-                        } metrics: {
-                            column("Snowfall", units.snowUnit)
-                            column("Rain", units.rainUnit)
-                            column("Gust", units.windUnit)
-                            column("Cloud", "%")
-                        }
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.ink.opacity(0.75))
-                        .padding(.vertical, 5)
-                        .background(Color.paper)
-                        .overlay(alignment: .bottom) { Divider() }
-                        .accessibilityHidden(true)
-                    }
-                }
+        HStack(spacing: 0) {
+            ForecastRows(daily: daily, alignment: .leading) {
+                Text(daily ? "Date" : "Time")
+            } values: {
+                Text("Weather")
+                metric(daily ? "High" : "Temp", units.temperatureUnit)
+                if daily { metric("Low", units.temperatureUnit) }
+                metric("Snowfall", units.snowUnit)
+                metric("Rain", units.rainUnit)
+                metric("Gust", units.windUnit)
+                metric("Cloud", "%")
             }
-            .foregroundStyle(Color.ink)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .paperCard(padding: 0)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Color.ink.opacity(0.8))
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.leading, 5)
+            .padding(.trailing, 8)
+            .overlay(alignment: .trailing) { Divider() }
+            .accessibilityHidden(true)
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) { columns }
+                    .scrollTargetLayout()
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned)
         }
+        .foregroundStyle(Color.ink)
+        .paperCard(padding: 5)
     }
 
-    private func column(_ name: LocalizedStringKey, _ unit: String) -> some View {
-        VStack(spacing: 0) {
+    private func metric(_ name: LocalizedStringKey, _ unit: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(name)
-            Text(verbatim: unit).font(.caption2)
+            Text(verbatim: unit).font(.caption2).foregroundStyle(Color.ink.opacity(0.68))
         }
-        .frame(maxWidth: .infinity)
     }
 }
 
-private struct ForecastColumns<Leading: View, Temperature: View, Metrics: View>: View {
-    @ViewBuilder let leading: Leading
-    @ViewBuilder let temperature: Temperature
-    @ViewBuilder let metrics: Metrics
+private struct ForecastRows<Heading: View, Values: View>: View {
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 23
+    let daily: Bool
+    var alignment: HorizontalAlignment = .center
+    @ViewBuilder let heading: Heading
+    @ViewBuilder let values: Values
 
     var body: some View {
-        HStack(spacing: 2) {
-            leading.frame(width: 82, alignment: .leading)
-            temperature.padding(.horizontal, 3).frame(width: 78)
-            metrics
+        VStack(alignment: alignment, spacing: 0) {
+            heading.frame(height: daily ? rowHeight * 1.6 : rowHeight)
+            values.frame(height: rowHeight)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.72)
+        .minimumScaleFactor(0.7)
     }
 }
 
-private struct ForecastRow: View {
+private struct ForecastColumn: View {
     @Environment(SnowStore.self) private var store
-    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .subheadline) private var minimumWidth: CGFloat = 48
     let time: String
+    var date: String?
     let condition: WeatherCondition
     let temperature: String
+    var low: String?
     let snow: Double?
     let rain: Double?
     let gust: Double?
     let cloud: Double?
     let highlighted: Bool
-    let daily: Bool
 
     private var units: Units { store.units }
     private var clouds: String? { cloud.map { String(Int($0.rounded())) } }
-    private var cloudPercent: String { clouds.map { $0 + "%" } ?? "—" }
     private var temperatureLabel: String {
-        daily ? String(localized: "Low / High") : String(localized: "Temperature")
+        if let low {
+            return String(localized: "High \(temperature)") + ", " + String(localized: "Low \(low)")
+        }
+        return "\(String(localized: "Temperature")) \(temperature)"
     }
 
     var body: some View {
-        Group {
-            if textSize >= .xxLarge {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        timestamp
-                        WeatherSymbol(condition)
-                        Text(condition.title)
-                    }
-                    LabeledContent("\(temperatureLabel) (\(units.temperatureUnit))", value: temperature)
-                    LabeledContent("Snowfall", value: units.amount(snow)).foregroundStyle(snowColor)
-                    LabeledContent("Rain", value: units.rain(rain))
-                    LabeledContent("Peak gust", value: units.wind(gust))
-                    LabeledContent("Cloud cover", value: cloudPercent)
-                }
-                .padding(.vertical, 6)
-            } else {
-                ForecastColumns {
-                    HStack(spacing: 2) {
-                        timestamp
-                        Spacer(minLength: 0)
-                        WeatherSymbol(condition).font(.body).frame(width: 23)
-                    }
-                } temperature: {
-                    Text(temperature).fontWeight(.medium)
-                } metrics: {
-                    Text(units.snow(snow))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(snowColor)
-                        .frame(maxWidth: .infinity)
-                    Text(units.rain(rain, includeUnit: false)).frame(maxWidth: .infinity)
-                    Text(units.wind(gust, includeUnit: false)).frame(maxWidth: .infinity)
-                    Text(clouds ?? "—").frame(maxWidth: .infinity)
+        let width = minimumWidth
+        ForecastRows(daily: date != nil) {
+            VStack(spacing: 0) {
+                Text(time)
+                    .font(.footnote.weight(highlighted ? .bold : .medium))
+                    .foregroundStyle(highlighted ? Color.alpine : .ink)
+                    .padding(.horizontal, 2)
+                if let date {
+                    Text(date).font(.caption).foregroundStyle(.secondary)
                 }
             }
+        } values: {
+            WeatherSymbol(condition).font(.body)
+            Text(temperature).fontWeight(.semibold)
+            if let low { Text(low).foregroundStyle(Color.ink.opacity(0.75)) }
+            Text(units.snow(snow))
+                .fontWeight(.bold)
+                .foregroundStyle((snow ?? 0) > 0 ? Color.alpine : .ink.opacity(0.6))
+            Text(units.rain(rain, includeUnit: false))
+            Text(units.wind(gust, includeUnit: false))
+            Text(clouds ?? "—")
         }
         .font(.subheadline.monospacedDigit())
-        .frame(minHeight: daily ? 44 : 34)
-        .background(highlighted ? Color.alpine.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 9))
+        .containerRelativeFrame(.horizontal) { available, _ in
+            available / max(1, (available / width).rounded(.down))
+        }
+        .background(highlighted ? Color.alpine.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 12))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([
-            time, condition.title, "\(temperatureLabel) (\(units.temperatureUnit)) \(temperature)",
+            time, date, condition.title, "\(temperatureLabel) (\(units.temperatureUnit))",
             "\(String(localized: "Snowfall")) \(units.amount(snow))",
             "\(String(localized: "Rain")) \(units.rain(rain))",
             "\(String(localized: "Peak gust")) \(units.wind(gust))",
-            "\(String(localized: "Cloud cover")) \(cloudPercent)"
-        ].joined(separator: ", "))
-    }
-
-    private var timestamp: some View {
-        Text(time).fontWeight(highlighted ? .bold : .medium)
-            .foregroundStyle(highlighted ? Color.alpine : .ink)
-    }
-
-    private var snowColor: Color {
-        (snow ?? 0) > 0 ? Color.alpine : .ink.opacity(0.65)
+            "\(String(localized: "Cloud cover")) \(clouds.map { $0 + "%" } ?? "—")"
+        ].compactMap { $0 }.joined(separator: ", "))
     }
 }

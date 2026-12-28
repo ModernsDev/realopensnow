@@ -57,7 +57,7 @@ impl Store for Memory {
     async fn commit(&self, _: &str, _: &Commit, _: Option<i64>, _: i64) -> Result<WriteState> {
         unreachable!()
     }
-    async fn tracked_forecast(&self, _: &str) -> Result<Option<(PointRow, Value)>> {
+    async fn tracked_forecast(&self, _: &str, _: bool) -> Result<Option<(PointRow, Value)>> {
         if self.fail.load(Ordering::Relaxed) {
             bail!("DB unavailable")
         }
@@ -189,6 +189,10 @@ async fn catalog_prefers_ready_tracked_payload_and_reuses_demand_for_unready_poi
     assert!(payload.get("report").is_none());
     *db.row.lock().unwrap() = None;
     assert_eq!(read(&app, "/api/forecast/alta-top").await, payload);
+    assert!(payload.get("hourly").is_none());
+    let with_hours = read(&app, "/api/forecast/alta-top?hourly=1").await;
+    assert_eq!(with_hours["hourly"]["time"][0], NOW / 3_600_000 * 3_600_000);
+    assert_eq!(with_hours["daily"], payload["daily"]);
     let (code, _) = send(&app, Method::GET, "/api/forecast/unknown", "en").await;
     assert_eq!(code, StatusCode::NOT_FOUND);
     let calls = source.calls.lock().unwrap();
@@ -205,6 +209,47 @@ async fn catalog_prefers_ready_tracked_payload_and_reuses_demand_for_unready_poi
     );
 }
 
+#[tokio::test]
+async fn tracked_hours_align_instant_temperature_with_the_following_snow_interval() {
+    let (app, db, source) = setup();
+    let (resort, point) = catalog().point("alta-top").unwrap();
+    let end = forecast_window(NOW, &resort.timezone, 8, 16).unwrap().end;
+    let start = NOW / 3_600_000 * 3600;
+    let n = ((end - start) / 3600 + 1) as usize;
+    let mut temperatures = vec![0; n];
+    temperatures[0] = -7;
+    let mut snow = vec![Some(0); n];
+    snow[1] = Some(2);
+    snow[2] = None;
+    let mut state = json!({});
+    for model in MODELS {
+        state[model] = json!({"fetched_at":NOW, "verified_at":NOW, "covered_to":end});
+    }
+    let row = PointRow {
+        version: 1,
+        config: Some(point_config(resort, point)),
+        state,
+        series: json!({"start":start, "models":{"ecmwf_ifs025":{
+            "units":{"snowfall":"cm", "temperature_2m":"°C", "wind_gusts_10m":"mph"},
+            "hourly":{"snowfall":snow, "temperature_2m":temperatures, "wind_gusts_10m":vec![20; n]}
+        }}}),
+        built_date: Some(local_date(NOW, &resort.timezone).unwrap()),
+        built: true,
+    };
+    *db.row.lock().unwrap() = Some((row, json!({"extended":{}})));
+    let hours = &read(&app, "/api/forecast/alta-top?hourly=1").await["hourly"];
+    assert_eq!(hours["time"][0], start * 1000);
+    assert_eq!(hours["fields"]["temperature_2m_min_ecmwf_ifs025"][0], -7.0);
+    assert_eq!(hours["fields"]["snowfall_sum_ecmwf_ifs025"][0], 2.0);
+    assert!(hours["fields"]["snowfall_sum_ecmwf_ifs025"][1].is_null());
+    assert!(
+        hours["fields"]
+            .get("wind_gusts_10m_max_ecmwf_ifs025")
+            .is_none()
+    );
+    assert!(source.calls.lock().unwrap().is_empty());
+}
+
 const CUSTOM: &str = "/api/forecast?lat=48.9583001&lon=-57.8236001&elevation=300&timezone=America%2FSt_Johns&resortId=custom-A&pointId=custom-A-point";
 
 #[tokio::test]
@@ -214,7 +259,10 @@ async fn custom_coordinates_share_inflight_but_return_distinct_ids() {
     let other = CUSTOM
         .replace("custom-A", "custom-B")
         .replace("48.9583001", "48.9583002");
+    let other = format!("{other}&hourly=1");
     let (a, b) = tokio::join!(read(&app, CUSTOM), read(&app, &other));
+    assert!(a.get("hourly").is_none());
+    assert_eq!(b["hourly"]["time"].as_array().unwrap().len(), 31);
     assert_eq!(source.calls.lock().unwrap().len(), 1);
     for (p, id) in [(&a, "custom-A"), (&b, "custom-B")] {
         for q in [&p["query"], &p["extended"]["query"]] {

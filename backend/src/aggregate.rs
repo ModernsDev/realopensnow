@@ -1,6 +1,6 @@
 use std::{collections::HashMap, fmt::Write};
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -157,6 +157,32 @@ fn aggregate_fields(raw: &Hourly<'_>, groups: &[Vec<Vec<usize>>; 2]) -> Value {
         }
     }
     daily.into()
+}
+
+pub fn hourly_intervals(data: &Value, now_ms: i64) -> Result<Value> {
+    let raw = read_hourly(data, data["timezone"].as_str().context("missing timezone")?)?;
+    let start = now_ms.div_euclid(3_600_000) * 3600;
+    let from = raw.times.partition_point(|&time| time < start);
+    let until = (from + 31).min(raw.times.len().saturating_sub(1));
+    if until <= from || raw.times[from] != start {
+        return Ok(json!({"time":[], "fields":{}}));
+    }
+    let groups = [0, 1].map(|shift| (from..until).map(|i| vec![i + shift]).collect());
+    let mut fields = aggregate_fields(&raw, &groups);
+    fields.as_object_mut().unwrap().retain(|key, values| {
+        [
+            "temperature_2m_min_",
+            "snowfall_sum_",
+            "rain_sum_",
+            "wind_gusts_10m_max_",
+            "cloud_cover_mean_",
+        ]
+        .iter()
+        .any(|prefix| key.starts_with(prefix))
+            && values.as_array().unwrap().iter().any(|v| !v.is_null())
+    });
+    let times: Vec<_> = raw.times[from..until].iter().map(|t| t * 1000).collect();
+    Ok(json!({"time":times, "fields":fields}))
 }
 
 pub fn statuses(daily: &Value) -> Value {

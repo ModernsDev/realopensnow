@@ -113,11 +113,14 @@ async fn run(db: &Db) -> Result<()> {
     );
     let first_id = history[0].0;
     let (latest, payload) = db
-        .tracked_forecast(a)
+        .tracked_forecast(a, false)
         .await?
         .context("missing committed forecast")?;
     ensure!(
-        latest.version == 1 && latest.state["label"] == winner && payload["label"] == winner,
+        latest.series.is_null()
+            && latest.version == 1
+            && latest.state["label"] == winner
+            && payload["label"] == winner,
         "partial CAS write"
     );
     ensure!(
@@ -151,18 +154,21 @@ async fn run(db: &Db) -> Result<()> {
         "cross-point snapshot missing"
     );
     let (state, payload) = db
-        .tracked_forecast(a)
+        .tracked_forecast(a, true)
         .await?
         .context("expected kept forecast")?;
     ensure!(
-        state.version == 2 && state.state["label"] == "next" && payload["label"] == winner,
+        state.series == next.series
+            && state.version == 2
+            && state.state["label"] == "next"
+            && payload["label"] == winner,
         "keep payload"
     );
     let mut clear = commit(a, 2, "clear", NOW);
     clear.payload = PayloadWrite::Clear;
     ensure!(
         db.commit(a, &clear, Some(slot), NOW).await? == WriteState::Committed
-            && db.tracked_forecast(a).await?.is_none(),
+            && db.tracked_forecast(a, false).await?.is_none(),
         "clear payload"
     );
     ensure!(
@@ -175,7 +181,7 @@ async fn run(db: &Db) -> Result<()> {
     );
     db.replace_tracked(&[], NOW + 1).await?;
     ensure!(
-        db.queue().await? == (true, vec![]) && db.tracked_forecast(b).await?.is_none(),
+        db.queue().await? == (true, vec![]) && db.tracked_forecast(b, false).await?.is_none(),
         "empty sync and untracked visibility"
     );
 

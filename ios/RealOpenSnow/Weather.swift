@@ -1,0 +1,337 @@
+import CoreLocation
+import Foundation
+
+struct Coordinates: Codable, Hashable {
+    let lat: Double
+    let lon: Double
+
+    init(lat: Double, lon: Double) {
+        self.lat = (lat * 100_000).rounded() / 100_000
+        self.lon = (lon * 100_000).rounded() / 100_000
+    }
+
+    var location: CLLocation { CLLocation(latitude: lat, longitude: lon) }
+    var label: String { String(format: "%.4f, %.4f", lat, lon) }
+    var query: [URLQueryItem] {
+        [URLQueryItem(name: "lat", value: String(lat)), URLQueryItem(name: "lon", value: String(lon))]
+    }
+}
+
+struct Point: Codable, Hashable, Identifiable {
+    let id: String
+    let kind: Kind
+    let elevation: Double
+    let lat: Double
+    let lon: Double
+
+    var coordinates: Coordinates { Coordinates(lat: lat, lon: lon) }
+
+    enum Kind: String, Codable {
+        case base, mid, top, reference, site, custom
+
+        var title: String {
+            switch self {
+            case .base: String(localized: "Base")
+            case .mid: String(localized: "Mid-mountain")
+            case .top: String(localized: "Summit")
+            case .reference: String(localized: "Station site")
+            case .site: String(localized: "Resort")
+            case .custom: String(localized: "Elevation")
+            }
+        }
+    }
+}
+
+struct Place: Identifiable, Codable, Hashable {
+    let id: String
+    let name: String
+    let timezone: String
+    let country: String
+    let region: String
+    let station: String?
+    let points: [Point]
+
+    var isPin: Bool { points.first?.kind == .custom }
+    var zone: TimeZone { TimeZone(identifier: timezone)! }
+    var subtitle: String {
+        if isPin { return points[0].coordinates.label }
+        let countryName = Locale.current.localizedString(forRegionCode: country) ?? country
+        return [region, countryName].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    static func pin(_ coordinates: Coordinates, name: String, elevation: Double, timezone: String) -> Place {
+        let id = "custom-" + UUID().uuidString
+        let point = Point(id: id + "-point", kind: .custom, elevation: elevation, lat: coordinates.lat, lon: coordinates.lon)
+        return Place(id: id, name: name, timezone: timezone, country: "", region: "", station: nil, points: [point])
+    }
+
+    func forecastPath(_ point: Point) -> URL {
+        let hours = URLQueryItem(name: "hourly", value: "1")
+        if !isPin { return WeatherAPI.url("forecast/" + point.id, [hours]) }
+        return WeatherAPI.url("forecast", point.coordinates.query + [hours,
+            URLQueryItem(name: "elevation", value: String(point.elevation)),
+            URLQueryItem(name: "timezone", value: timezone),
+            URLQueryItem(name: "resortId", value: id),
+            URLQueryItem(name: "pointId", value: point.id)
+        ])
+    }
+}
+
+struct Catalog: Decodable {
+    let defaults: [String]
+    let places: [Place]
+}
+
+struct Matches: Decodable {
+    let ids: [String]
+    let coordinates: Coordinates?
+}
+
+enum Grade: String, Decodable {
+    case unknown, none, light, good, excellent, wet, rain
+
+    var title: String {
+        switch self {
+        case .unknown: String(localized: "Unknown")
+        case .none: String(localized: "No new snow")
+        case .light: String(localized: "Light snow")
+        case .good: String(localized: "Good snow")
+        case .excellent: String(localized: "Excellent snow")
+        case .wet: String(localized: "Wet snow")
+        case .rain: String(localized: "Rain")
+        }
+    }
+}
+
+enum Agreement: String, Decodable {
+    case agree, split, wide, uncertain
+
+    var title: String {
+        switch self {
+        case .agree: String(localized: "Models agree")
+        case .split: String(localized: "Mixed outlook")
+        case .wide: String(localized: "Wide spread")
+        case .uncertain: String(localized: "Snow uncertain")
+        }
+    }
+}
+
+struct ModelSnow: Identifiable, Decodable {
+    let name: String
+    let snow: Double
+
+    var id: String { name }
+}
+
+struct Conditions: Decodable {
+    let snow: Double?
+    let low: Double?
+    let high: Double?
+    let gust: Double?
+    let cloud: Double?
+    let rain: Double?
+    let freezingLow: Double?
+    let freezingHigh: Double?
+    let grade: Grade
+    let agreement: Agreement?
+    let models: [ModelSnow]
+
+    func symbol(night: Bool = false) -> String {
+        if grade == .rain { return "cloud.rain.fill" }
+        if grade == .wet { return "cloud.sleet.fill" }
+        if let snow, snow >= 0.1 { return "cloud.snow.fill" }
+        return Self.sky(cloud, night: night)
+    }
+
+    static func sky(_ cloud: Double?, night: Bool) -> String {
+        guard let cloud else { return "minus" }
+        if cloud >= 75 { return "cloud.fill" }
+        if cloud >= 30 { return night ? "cloud.moon.fill" : "cloud.sun.fill" }
+        return night ? "moon.stars.fill" : "sun.max.fill"
+    }
+}
+
+struct SnowDay: Identifiable, Decodable {
+    let date: String
+    let weather: Conditions
+    var id: String { date }
+
+    func label(_ template: String) -> String {
+        let parser = Date.ISO8601FormatStyle().year().month().day()
+        guard let day = try? parser.parse(date) else { return date }
+        let format = DateFormatter()
+        format.timeZone = .gmt
+        format.setLocalizedDateFormatFromTemplate(template)
+        return format.string(from: day)
+    }
+}
+
+struct Period: Identifiable, Decodable {
+    let date: String
+    let part: Part
+    let start: Date
+    let end: Date
+    let weather: Conditions
+    var id: Date { start }
+    enum Part: String, Decodable { case day, night }
+}
+
+struct Hour: Identifiable, Decodable {
+    let start: Date
+    let temperature: Double?
+    let snow: Double?
+    let rain: Double?
+    let gust: Double?
+    let cloud: Double?
+    var id: Date { start }
+
+    func symbol(in zone: TimeZone) -> String {
+        if (snow ?? 0) > 0 && (rain ?? 0) > 0 { return "cloud.sleet.fill" }
+        if (snow ?? 0) > 0 { return "cloud.snow.fill" }
+        if (rain ?? 0) > 0 { return "cloud.rain.fill" }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let night = !(6..<18).contains(calendar.component(.hour, from: start))
+        return Conditions.sky(cloud, night: night)
+    }
+}
+
+enum NightPreference: String, CaseIterable {
+    case snowiest, quality
+
+    var title: String {
+        switch self {
+        case .snowiest: String(localized: "Snowiest night")
+        case .quality: String(localized: "Quality snow")
+        }
+    }
+
+    func includes(_ weather: Conditions) -> Bool {
+        guard (weather.snow ?? 0) >= 0.1 else { return false }
+        if self == .snowiest { return true }
+        return (weather.grade == .good || weather.grade == .excellent) &&
+            (weather.agreement == .agree || weather.agreement == .split)
+    }
+}
+
+struct Forecast: Decodable {
+    let fetched: Date
+    let timezone: String
+    let days: [SnowDay]
+    let past: [SnowDay]
+    let periods: [Period]
+    let hours: [Hour]
+
+    func nextHours(from now: Date) -> [Hour] {
+        Array(hours.lazy.filter { $0.start.addingTimeInterval(3600) > now }.prefix(24))
+    }
+
+    func isToday(_ now: Date) -> Bool {
+        guard let zone = TimeZone(identifier: timezone) else { return false }
+        let date = now.formatted(Date.ISO8601FormatStyle(timeZone: zone).year().month().day())
+        return date == days.first?.date
+    }
+
+    func fresh(at now: Date) -> Bool {
+        now.timeIntervalSince(fetched) < 6 * 3600 && isToday(now)
+    }
+
+    func nights(from now: Date) -> [Period] {
+        Array(periods.lazy.filter { $0.part == .night && $0.end > now }.prefix(7))
+    }
+
+    func snowiestNight(from now: Date, preference: NightPreference = .snowiest) -> Period? {
+        let candidates = nights(from: now).filter { preference.includes($0.weather) }
+        return candidates.max { ($0.weather.snow ?? 0) < ($1.weather.snow ?? 0) }
+    }
+
+    func period(_ date: String, _ part: Period.Part) -> Period? {
+        periods.first { $0.date == date && $0.part == part }
+    }
+
+    func day(_ date: String) -> SnowDay? {
+        days.first { $0.date == date } ?? past.first { $0.date == date }
+    }
+}
+
+extension Collection where Element == SnowDay {
+    var snowfall: Double? {
+        let amounts = compactMap(\.weather.snow)
+        return !isEmpty && amounts.count == count ? amounts.reduce(0, +) : nil
+    }
+}
+
+struct Station: Decodable {
+    struct Reading: Decodable {
+        let cm: Double?
+        let trace: Bool?
+        let value: Double?
+        let observedAt: Date
+    }
+
+    let newSnow: Reading?
+    let depth: Reading?
+    let tempC: Reading?
+    let windKmh: Reading?
+    let maxAgeHours: Double
+
+    func fresh(_ reading: Reading?, at now: Date) -> Reading? {
+        guard let reading, (0..<(maxAgeHours * 3600)).contains(now.timeIntervalSince(reading.observedAt)) else {
+            return nil
+        }
+        return reading
+    }
+}
+
+enum Units: String, Codable, CaseIterable {
+    case metric, imperial
+
+    var snowUnit: String { self == .metric ? "cm" : "in" }
+    var temperatureUnit: String { self == .metric ? "°C" : "°F" }
+    var rainUnit: String { self == .metric ? "mm" : "in" }
+    var windUnit: String { self == .metric ? "km/h" : "mph" }
+
+    func snow(_ cm: Double?) -> String {
+        guard let cm else { return "—" }
+        let value = self == .metric ? cm : cm / 2.54
+        if value > 0 && value < 0.1 { return "<" + 0.1.formatted() }
+        return value.formatted(.number.precision(.fractionLength(0...1)))
+    }
+
+    func amount(_ cm: Double?) -> String {
+        cm == nil ? "—" : "\(snow(cm)) \(snowUnit)"
+    }
+
+    func temperature(_ celsius: Double?) -> String {
+        guard let celsius else { return "—" }
+        let n = self == .metric ? celsius : celsius * 1.8 + 32
+        return "\(Int(n.rounded()))°"
+    }
+
+    func wind(_ kmh: Double?, includeUnit: Bool = true) -> String {
+        guard let kmh else { return "—" }
+        let n = self == .metric ? kmh : kmh / 1.609344
+        let value = String(Int(n.rounded()))
+        return includeUnit ? "\(value) \(windUnit)" : value
+    }
+
+    func rain(_ mm: Double?, includeUnit: Bool = true) -> String {
+        guard let mm else { return "—" }
+        let value = self == .metric ? mm : mm / 25.4
+        let threshold = self == .metric ? 0.1 : 0.01
+        let amount = value > 0 && value < threshold
+            ? "<" + threshold.formatted()
+            : value.formatted(.number.precision(.fractionLength(0...(self == .metric ? 1 : 2))))
+        return includeUnit ? "\(amount) \(rainUnit)" : amount
+    }
+
+    func elevation(_ meters: Double) -> String {
+        let n = self == .metric ? meters : meters / 0.3048
+        return "\(Int(n.rounded()).formatted()) \(self == .metric ? "m" : "ft")"
+    }
+
+    func distance(_ meters: Double) -> String {
+        let n = meters / (self == .metric ? 1000 : 1609.344)
+        return "\(n.formatted(.number.precision(.fractionLength(0...1)))) \(self == .metric ? "km" : "mi")"
+    }
+}

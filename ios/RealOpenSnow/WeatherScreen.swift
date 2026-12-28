@@ -22,9 +22,8 @@ struct WeatherScreen: View {
         let hour = hours.first { $0.isCurrent(at: store.now) }
         let station = store.stations[current.id]
         let observation = station?.fresh(station?.tempC, at: store.now)
-        let temperature = hour?.temperature ?? observation?.value
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 17) {
+            LazyVStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     locationInfo
                     SnowBanner(place: current, forecast: forecast, hour: hour, observation: observation)
@@ -34,19 +33,18 @@ struct WeatherScreen: View {
                 }
                 if let forecast {
                     if !hours.isEmpty {
-                        HourlyStrip(hours: hours, place: current)
+                        HourlyForecast(hours: hours, place: current)
                     }
-                    ForecastChart(place: current, forecast: forecast, currentTemperature: temperature) { detail = $0 }
+                    DailyForecast(place: current, forecast: forecast) { detail = $0 }
                     SnowSummary(place: current, forecast: forecast) { detail = $0 }
-                    DayNightView(place: current, forecast: forecast) { detail = $0 }
                 }
                 if current.station != nil { StationView(place: current) }
                 if !nearby.isEmpty {
                     NearbyView(place: current, nearby: nearby)
                 }
             }
-            .padding(.horizontal, 17)
-            .padding(.bottom, 22)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
         }
         .id(point.id)
         .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -132,7 +130,7 @@ struct WeatherScreen: View {
                 .accessibilityIdentifier("find-location")
             }
         }
-        .padding(.horizontal, 17)
+        .padding(.horizontal, 12)
         .padding(.top, 7)
         .padding(.bottom, compact ? 7 : 0)
         .background(Color.mist)
@@ -219,10 +217,13 @@ private struct SnowBanner: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.sun)
             if let today = forecast?.days.first?.weather {
-                Text(units.amount(today.snow))
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(units.amount(today.snow))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text("6 am to 6 am").font(.caption.weight(.medium))
+                }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 14) {
                         currentWeather
@@ -258,11 +259,11 @@ private struct SnowBanner: View {
                     Text("Station \(time.local(place.zone, "jm"))")
                 }
             }
-        } else if let active = forecast?.periods.first(where: { $0.start <= store.now && $0.end > store.now }) {
+        } else if let today = forecast?.days.first?.weather, today.condition() != .unknown {
             HStack(spacing: 5) {
-                Image(systemName: active.weather.condition(night: active.part == .night).rawValue)
-                Text(active.part == .night ? "Night forecast" : "Day forecast")
-                Text("\(units.temperature(active.weather.low)) – \(units.temperature(active.weather.high))")
+                Image(systemName: today.condition().rawValue)
+                Text("Today")
+                Text(today.condition().title)
             }
         }
     }
@@ -325,53 +326,6 @@ private struct SnowSummary: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct DayNightView: View {
-    @Environment(SnowStore.self) private var store
-    let place: Place
-    let forecast: Forecast
-    let select: (ForecastSelection) -> Void
-
-    var body: some View {
-        let periods = forecast.periods.filter { $0.end > store.now }.prefix(6)
-        if !periods.isEmpty {
-            InfoPanel(title: "Day & night") {
-                ForEach(periods) { period in
-                    Button {
-                        select(ForecastSelection(place: place, forecast: forecast, date: period.date, part: period.part))
-                    } label: {
-                        HStack(spacing: 12) {
-                            WeatherSymbol(weather: period.weather, night: period.part == .night)
-                                .font(.title3)
-                                .frame(width: 28)
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 4) {
-                                    Text(period.start.local(place.zone, "EEE"))
-                                    Text(period.part == .night ? "night" : "day")
-                                }
-                                .font(.subheadline.bold())
-                                Text(period.weather.grade.title)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 3) {
-                                Text(store.units.amount(period.weather.snow)).snowAmount()
-                                Text("\(store.units.temperature(period.weather.low)) / \(store.units.temperature(period.weather.high))")
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if period.id != periods.last?.id { Divider() }
-                }
-            }
-        }
     }
 }
 

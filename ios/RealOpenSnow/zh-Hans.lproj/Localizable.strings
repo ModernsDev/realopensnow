@@ -23,8 +23,6 @@
 "Custom location" = "自定义地点";
 "Data sources" = "数据来源";
 "Day" = "白天";
-"Day & night" = "昼夜预报";
-"Day forecast" = "白天预报";
 "Done" = "完成";
 "Elevation" = "海拔";
 "Excellent snow" = "极好";
@@ -64,7 +62,6 @@
 "Next 15 days" = "未来 15 天";
 "Next 7 days" = "未来 7 天";
 "Night" = "夜间";
-"Night forecast" = "夜间预报";
 "No complete overnight forecast" = "夜间预报数据不完整";
 "No data for this period" = "所选时段暂无数据";
 "No favorites yet" = "暂无收藏";
@@ -126,8 +123,6 @@
 "Wet snow" = "湿雪";
 "Wide spread" = "模型分歧大";
 "Wind" = "风速";
-"day" = "白天";
-"night" = "夜间";
 "Hourly" = "逐小时";
 "Hourly forecast" = "逐小时预报";
 "Hourly estimates" = "逐小时历史估算";
@@ -143,10 +138,8 @@
 "Advanced" = "高级功能";
 "Compare weather models" = "多模型对比";
 "Show snowfall by model in forecast details and model agreement in Favorites. The forecast still combines up to 12 models." = "开启后，预报详情会列出各模型的降雪量，收藏页会显示模型一致性。综合预报仍使用最多 12 个模型加权计算。";
-"Days follow local midnight. Day runs from 6 am to 6 pm, night from 6 pm to 6 am." = "每天从当地零点开始，白天为 6 时至 18 时，夜间为 18 时至次日 6 时。";
 "Snow quality depends on snowfall, rain and the proportion of wet snow. The estimated snow level is 300 m below freezing level." = "雪质根据降雪量、降雨量和湿雪占比判断。估计雪线为冰冻层高度减去 300 米。";
 "The snowiest of the next seven nights with good or excellent snow and a consistent forecast." = "从未来七晚中，选出雪质为好或极好、预报较一致且降雪量最大的一晚。";
-"View hourly, day and night details" = "查看逐小时、白天和夜间详情";
 "Clear" = "晴朗";
 "Sunny" = "晴";
 "Partly cloudy" = "多云";
@@ -155,3 +148,12 @@
 "Rain and snow" = "雨夹雪";
 "High %@" = "最高 %@";
 "Low %@" = "最低 %@";
+"Date" = "日期";
+"Time" = "时间";
+"Temp" = "气温";
+"Gust" = "阵风";
+"Cloud" = "云量";
+"6 am to 6 am" = "06:00 至次日 06:00";
+"Snow 6 am to 6 am · Weather midnight to midnight" = "雪量按 06:00 至次日 06:00 累计，天气按当地自然日统计";
+"Snowfall totals run from 6 am to 6 am the next day. Weather follows the local calendar day. Day runs from 6 am to 6 pm, night from 6 pm to 6 am." = "降雪量按当地早上 6 时至次日早上 6 时累计。天气按当地自然日统计。白天为 6 时至 18 时，夜间为 18 时至次日 6 时。";
+"View hourly forecast and details" = "查看逐小时预报和详情";

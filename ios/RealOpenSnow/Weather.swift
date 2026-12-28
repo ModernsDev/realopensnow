@@ -156,6 +156,8 @@ enum WeatherCondition: String {
 }
 
 struct Conditions: Decodable {
+    private let weatherSnow: Double?
+    private let weatherGrade: Grade
     let snow: Double?
     let low: Double?
     let high: Double?
@@ -169,9 +171,9 @@ struct Conditions: Decodable {
     let models: [ModelSnow]
 
     func condition(night: Bool = false) -> WeatherCondition {
-        if grade == .rain { return .rain }
-        if grade == .wet, let rain, rain >= 1 { return .sleet }
-        if let snow, snow >= 0.1 { return .snow }
+        if weatherGrade == .rain { return .rain }
+        if weatherGrade == .wet, let rain, rain >= 1 { return .sleet }
+        if let weatherSnow, weatherSnow >= 0.1 { return .snow }
         return .sky(cloud, night: night)
     }
 }

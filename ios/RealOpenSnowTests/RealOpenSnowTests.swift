@@ -82,8 +82,8 @@ import Testing
     #expect(daily.fresh(at: at))
     #expect(!daily.fresh(at: at.addingTimeInterval(6 * 3600)))
     #expect(!daily.isToday(at.addingTimeInterval(-3 * 3600)))
-    #expect(daily.days.prefix(3).snowfall == 21)
-    #expect(daily.days.prefix(7).snowfall == nil)
+    #expect(daily.days.first?.weather.snow == nil)
+    #expect(daily.days.first?.weather.condition() == .snow)
     #expect(daily.snowiestNight(from: at)?.date == "2026-12-08")
     #expect(daily.snowiestNight(from: at, preference: .quality)?.date == "2026-12-09")
     #expect(daily.snowiestNight(from: daily.periods[0].end)?.date == "2026-12-15")
@@ -112,6 +112,45 @@ import Testing
     await #expect(throws: WeatherError.invalid) {
         try await engine.forecast(data, point: "another-point", timezone: "America/Denver")
     }
+}
+
+@Test func snowUsesEachModelsCompleteOpeningCycleWhileWeatherUsesMidnight() async throws {
+    let dates = (1...15).map { String(format: "2026-11-%02d", $0) }
+    let past = "2026-10-31"
+    let start = try Date("2026-10-31T12:00:00Z", strategy: .iso8601)
+    let times = [0, 12, 25, 37, 49, 61, 73].map { (Int(start.timeIntervalSince1970) + $0 * 3600) * 1000 }
+    let periods: [[String: Any]] = (0..<6).map { i in
+        ["date": [past, dates[0], dates[1]][i / 2], "part": i.isMultiple(of: 2) ? "day" : "night",
+         "start": times[i], "end": times[i + 1]]
+    }
+    let cycle: [String: Any] = [
+        "snowfall_sum_ecmwf_ifs025": [1, 3, 2, 10, 1, 1],
+        "snowfall_sum_gfs_seamless": [1, 3, 1, 2, 8, NSNull()] as [Any],
+        "wet_snowfall_sum_ecmwf_ifs025": [0, 0, 0, 0, 0, 0],
+        "rain_sum_ecmwf_ifs025": [0, 0, 0, 0, 0, 0]
+    ]
+    let calendar = [
+        "snowfall_sum_ecmwf_ifs025": [0, 1], "rain_sum_ecmwf_ifs025": [3, 0],
+        "wet_snowfall_sum_ecmwf_ifs025": [0, 0], "temperature_2m_min_ecmwf_ifs025": [-8, -4],
+        "temperature_2m_max_ecmwf_ifs025": [3, 2], "wind_gusts_10m_max_ecmwf_ifs025": [42, 16],
+        "cloud_cover_mean_ecmwf_ifs025": [80, 70]
+    ]
+    let payload: [String: Any] = [
+        "fetched": "2026-11-01T09:30:00Z", "timezone": "America/Denver", "query": ["pointId": "alta-base"],
+        "dates": Array(dates.prefix(7)), "extended": ["dates": dates, "daily": calendar] as [String: Any],
+        "past": ["dates": [past], "daily": ["snowfall_sum_ecmwf_ifs025": [0]]] as [String: Any],
+        "periods": ["periods": periods, "daily": cycle] as [String: Any]
+    ]
+    let forecast = try await WeatherEngine.shared.forecast(JSONSerialization.data(withJSONObject: payload),
+                                                           point: "alta-base", timezone: "America/Denver")
+    #expect(forecast.past.snowfall == 4)
+    let today = forecast.days[0].weather
+    #expect(today.snow == 9 && today.models.map(\.snow) == [12, 3])
+    #expect(today.grade == .good && today.agreement == .split)
+    #expect(today.condition() == .rain && today.rain == 3)
+    #expect(today.low == -8 && today.high == 3 && today.gust == 42 && today.cloud == 80)
+    #expect(forecast.days[1].weather.snow == nil && forecast.days[1].weather.condition() == .snow)
+    #expect(forecast.days.prefix(2).snowfall == nil)
 }
 
 @Test func hourlyDetailsFollowLocalDaysAndOvernightPeriods() async throws {

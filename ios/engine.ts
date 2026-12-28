@@ -3,7 +3,7 @@ import { parseCoordinates } from '../src/customLocations.ts'
 import { defaultFavorites } from '../src/favorites.ts'
 import { observationStations, parseObservations } from '../src/observations.ts'
 import { snowQuality } from '../src/snowQuality.ts'
-import { models, snowAgreement, value, weighted, type DailySeries, type ForecastPayload } from '../src/weather.ts'
+import { models, snowAgreement, value, weighted, type DailySeries, type ForecastPayload, type PeriodSeries } from '../src/weather.ts'
 
 export function catalog() {
   return JSON.stringify({
@@ -23,15 +23,41 @@ export function search(input: string) {
   return JSON.stringify({ ids: searchResorts(input, resorts).map(r => r.id), coordinates: parseCoordinates(input) })
 }
 
-function summary(series: DailySeries, i: number) {
+function snowCycles(series: DailySeries, periods: PeriodSeries): DailySeries {
+  const pairs = series.dates.map(date => {
+    const day = periods.periods.findIndex(p => p.date === date && p.part === 'day')
+    const night = periods.periods.findIndex(p => p.date === date && p.part === 'night')
+    return day >= 0 && night >= 0 && periods.periods[day].end === periods.periods[night].start ? [day, night] : null
+  })
+  const daily: DailySeries['daily'] = {}
+  for (const model of models) {
+    for (const field of ['snowfall_sum', 'wet_snowfall_sum', 'rain_sum']) {
+      const key = `${field}_${model.id}`
+      const values = periods.daily[key]
+      if (!values) continue
+      daily[key] = pairs.map(pair => {
+        if (!pair) return null
+        const day = values[pair[0]], night = values[pair[1]]
+        return day == null || night == null ? null : day + night
+      })
+    }
+  }
+  return { ...series, daily }
+}
+
+function summary(series: DailySeries, i: number, snowSeries = series) {
   const blend = (field: string) => value(series, field, weighted.id, i)
+  const weatherGrade = snowQuality(series, i).grade
+  const weatherSnow = blend('snowfall_sum')
   return {
-    snow: blend('snowfall_sum'), low: blend('temperature_2m_min'), high: blend('temperature_2m_max'),
+    weatherGrade, weatherSnow, low: blend('temperature_2m_min'), high: blend('temperature_2m_max'),
     gust: blend('wind_gusts_10m_max'), cloud: blend('cloud_cover_mean'), rain: blend('rain_sum'),
     freezingLow: blend('freezing_level_height_min'), freezingHigh: blend('freezing_level_height_max'),
-    grade: snowQuality(series, i).grade, agreement: snowAgreement(series, i)?.level,
+    snow: snowSeries === series ? weatherSnow : value(snowSeries, 'snowfall_sum', weighted.id, i),
+    grade: snowSeries === series ? weatherGrade : snowQuality(snowSeries, i).grade,
+    agreement: snowAgreement(snowSeries, i)?.level,
     models: models.flatMap(m => {
-      const snow = value(series, 'snowfall_sum', m.id, i)
+      const snow = value(snowSeries, 'snowfall_sum', m.id, i)
       return snow === null ? [] : [{ name: m.name, snow }]
     }),
   }
@@ -55,7 +81,10 @@ export function forecast(json: string, point: string, timezone: string) {
   const f: ForecastPayload & { hourly?: HourlyFields } = JSON.parse(json)
   if (f.query.pointId !== point || f.timezone !== timezone || f.extended.dates.length !== 15 ||
       f.dates[0] !== f.extended.dates[0] || !Number.isFinite(Date.parse(f.fetched))) throw Error('Invalid forecast')
-  const days = (series: DailySeries) => series.dates.map((date, i) => ({ date, weather: summary(series, i) }))
+  const days = (series: DailySeries) => {
+    const cycles = snowCycles(series, f.periods)
+    return series.dates.map((date, i) => ({ date, weather: summary(series, i, cycles) }))
+  }
   return JSON.stringify({
     fetched: Date.parse(f.fetched), timezone,
     past: days(f.past), days: days(f.extended), hours: f.hourly ? hours(f.hourly) : [],

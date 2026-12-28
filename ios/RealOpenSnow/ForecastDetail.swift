@@ -22,7 +22,7 @@ struct ForecastDetail: View {
         let hourly = selection.forecast.hourly(on: selection.date, part: part)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 17) {
+                VStack(alignment: .leading, spacing: 10) {
                     Text(day?.label("MMMMEEEEd") ?? selection.date).pageTitle()
                     Picker("Period", selection: $part) {
                         Text("Full day").tag(Period.Part?.none)
@@ -31,16 +31,16 @@ struct ForecastDetail: View {
                     }
                     .pickerStyle(.segmented)
                     if let weather = part == nil ? day?.weather : period?.weather {
+                        overview(weather, historical: historical)
                         if hourly.hours.isEmpty {
                             Label("Hourly data unavailable for this period", systemImage: "clock.badge.exclamationmark")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .paperCard()
                         } else {
-                            HourlyStrip(hours: hourly.hours, place: selection.place,
-                                        title: historical ? "Hourly estimates" : "Hourly forecast", partial: hourly.partial)
+                            HourlyForecast(hours: hourly.hours, place: selection.place,
+                                           title: historical ? "Hourly estimates" : "Hourly forecast", partial: hourly.partial)
                         }
-                        overview(weather, historical: historical)
                         if store.showModelComparison && !weather.models.isEmpty {
                             modelChart(weather, past: past)
                         }
@@ -52,7 +52,7 @@ struct ForecastDetail: View {
                         ContentUnavailableView("No data for this period", systemImage: "cloud.slash")
                     }
                 }
-                .padding(17)
+                .padding(12)
                 .foregroundStyle(Color.ink)
             }
             .background(Color.mist)
@@ -66,7 +66,7 @@ struct ForecastDetail: View {
     private func overview(_ weather: Conditions, historical: Bool) -> some View {
         let units = store.units
         let point = store.point(selection.place)
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(historical ? "Historical estimate" : "Snow forecast")
@@ -89,6 +89,10 @@ struct ForecastDetail: View {
                 Text("\(period.start.local(zone, "MMMEdjm")) – \(period.end.local(zone, "MMMEdjm")) · \(zone.abbreviation(for: period.start) ?? zone.identifier)")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            } else {
+                Text("Snow 6 am to 6 am · Weather midnight to midnight")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
             Divider()
             LabeledContent(point.kind.title, value: units.elevation(point.elevation))
@@ -101,7 +105,7 @@ struct ForecastDetail: View {
             }
         }
         .font(.subheadline)
-        .paperCard()
+        .paperCard(padding: 12)
     }
 
     private func modelChart(_ weather: Conditions, past: Bool) -> some View {

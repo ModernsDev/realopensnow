@@ -20,8 +20,16 @@ struct SettingsView: View {
                     LabeledContent("Wind", value: store.units.windUnit)
                     LabeledContent("Elevation", value: store.units == .metric ? "m" : "ft")
                 }
+                Section {
+                    Toggle("Compare weather models", isOn: $store.showModelComparison)
+                        .accessibilityIdentifier("model-comparison")
+                } header: {
+                    Text("Advanced")
+                } footer: {
+                    Text("Show snowfall by model in forecast details and model agreement in Favorites. The forecast still combines up to 12 models.")
+                }
                 Section("Forecasts") {
-                    Text("The blend weights up to 12 weather models. Days follow local midnight. Day runs from 6 am to 6 pm, night from 6 pm to 6 am.")
+                    Text("Days follow local midnight. Day runs from 6 am to 6 pm, night from 6 pm to 6 am.")
                     Text("Snowiest night compares the seven upcoming local nights, including a night in progress. Totals with missing days are shown as —.")
                     Text("Nearby station readings can differ from the selected elevation. Snow depth gain measures the change in snowpack, not snowfall.")
                 }

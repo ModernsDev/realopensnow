@@ -9,6 +9,7 @@ private struct Preferences: Codable {
     var home: String?
     var followDevice = false
     var units = Units.metric
+    var showModelComparison: Bool?
 }
 
 struct NearbyPlace: Identifiable {
@@ -67,6 +68,11 @@ final class SnowStore {
     var units: Units {
         get { preferences.units }
         set { preferences.units = newValue }
+    }
+
+    var showModelComparison: Bool {
+        get { preferences.showModelComparison ?? false }
+        set { preferences.showModelComparison = newValue }
     }
 
     var followsDevice: Bool { preferences.followDevice }

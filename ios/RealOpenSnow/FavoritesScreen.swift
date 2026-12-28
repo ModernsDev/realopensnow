@@ -83,7 +83,9 @@ struct FavoritesScreen: View {
                 } else {
                     banner(list)
                     if preference == .quality {
-                        Text("The most snow over seven nights rated good or excellent, excluding wide, uncertain or single-model forecasts.")
+                        Text(store.showModelComparison
+                             ? "The most snow over seven nights rated good or excellent, excluding wide, uncertain or single-model forecasts."
+                             : "The snowiest of the next seven nights with good or excellent snow and a consistent forecast.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 5)
@@ -224,7 +226,7 @@ struct FavoritesScreen: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         let weather = pick.night.weather
-                        Text([weather.grade.title, weather.agreement?.title].compactMap { $0 }.joined(separator: " · "))
+                        Text([weather.grade.title, store.showModelComparison ? weather.agreement?.title : nil].compactMap { $0 }.joined(separator: " · "))
                             .font(.footnote.weight(.medium))
                     }
                     .padding(.trailing, 64)
@@ -322,7 +324,7 @@ private struct FavoriteRow: View {
                         Text(night.weather.grade.title)
                             .foregroundStyle(night.weather.grade.color)
                             .font(.footnote.bold())
-                        if let agreement = night.weather.agreement {
+                        if store.showModelComparison, let agreement = night.weather.agreement {
                             Text(agreement.title).font(.caption).foregroundStyle(.secondary)
                         }
                     }

@@ -42,10 +42,11 @@ struct HourlyStrip: View {
 
     var body: some View {
         let units = store.units
-        VStack(spacing: 6) {
-            HStack {
-                PanelTitle("Hourly")
-                Spacer()
+        VStack(spacing: 0) {
+            WeatherHeader {
+                Label("Hourly", systemImage: "clock")
+                    .weatherHeading()
+            } action: {
                 Menu {
                     Picker("Hourly forecast", selection: $metric) {
                         ForEach(HourlyMetric.allCases, id: \.self) { option in
@@ -55,47 +56,42 @@ struct HourlyStrip: View {
                 } label: {
                     HStack(spacing: 5) {
                         Text("\(metric.name) · \(metric.unit(units))")
-                        Image(systemName: "chevron.down").font(.caption.bold())
+                        Image(systemName: "chevron.down").font(.caption2.bold())
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: 34)
+                    .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("hourly-metric")
             }
-            .padding(.horizontal, 19)
+            .padding(.horizontal, 16)
+            Divider().padding(.horizontal, 16)
             ScrollView(.horizontal) {
-                HStack(spacing: 4) {
+                HStack(spacing: 12) {
                     ForEach(hours) { hour in
-                        let current = hour.start == hours[0].start
-                        let symbol = hour.symbol(in: place.zone)
-                        VStack(spacing: 6) {
-                            Text(current ? String(localized: "Now") : hour.start.local(place.zone, "jm"))
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(current ? Color.alpine : Color.secondary)
-                            Image(systemName: symbol)
-                                .font(.system(size: 20, weight: .medium))
-                                .symbolRenderingMode(.palette)
-                                .foregroundStyle(symbol.contains("sun.max") ? Color.orange : Color.alpine,
-                                                 symbol.contains("sun") ? Color.orange : Color.alpine.opacity(0.7))
-                                .frame(height: 22)
+                        let current = hour.isCurrent(at: store.now)
+                        let interval = place.zone.secondsFromGMT(for: hour.start).isMultiple(of: 3600) ? "j" : "jm"
+                        VStack(spacing: 10) {
+                            Text(current ? String(localized: "Now") : hour.start.local(place.zone, interval))
+                                .font(.subheadline.weight(.medium))
+                            WeatherSymbol(hour.condition(in: place.zone))
+                                .font(.system(size: 23))
+                                .frame(height: 26)
                             Text(metric.label(hour, units))
-                                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                .font(.title3.weight(.medium))
                         }
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                        .frame(minWidth: 57)
-                        .padding(.vertical, 8)
-                        .background(current ? Color.alpine.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 13))
+                        .lineLimit(1)
+                        .frame(minWidth: 45)
                         .accessibilityElement(children: .combine)
                     }
                 }
+                .padding(.vertical, 15)
                 .scrollTargetLayout()
             }
-            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .contentMargins(.horizontal, 12, for: .scrollContent)
             .scrollIndicators(.hidden)
             .scrollTargetBehavior(.viewAligned)
             .id(place.id)
         }
-        .padding(.vertical, 9)
-        .background(Color.paper)
+        .weatherCard()
     }
 }

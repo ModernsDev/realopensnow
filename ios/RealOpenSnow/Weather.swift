@@ -123,6 +123,38 @@ struct ModelSnow: Identifiable, Decodable {
     var id: String { name }
 }
 
+enum WeatherCondition: String {
+    case sunny = "sun.max.fill"
+    case clear = "moon.stars.fill"
+    case partlySunny = "cloud.sun.fill"
+    case partlyClear = "cloud.moon.fill"
+    case cloudy = "cloud.fill"
+    case snow = "cloud.snow.fill"
+    case sleet = "cloud.sleet.fill"
+    case rain = "cloud.rain.fill"
+    case unknown = "minus"
+
+    var title: String {
+        switch self {
+        case .sunny: String(localized: "Sunny")
+        case .clear: String(localized: "Clear")
+        case .partlySunny, .partlyClear: String(localized: "Partly cloudy")
+        case .cloudy: String(localized: "Cloudy")
+        case .snow: String(localized: "Snow")
+        case .sleet: String(localized: "Rain and snow")
+        case .rain: String(localized: "Rain")
+        case .unknown: String(localized: "Unknown")
+        }
+    }
+
+    static func sky(_ cloud: Double?, night: Bool) -> Self {
+        guard let cloud else { return .unknown }
+        if cloud >= 75 { return .cloudy }
+        if cloud >= 30 { return night ? .partlyClear : .partlySunny }
+        return night ? .clear : .sunny
+    }
+}
+
 struct Conditions: Decodable {
     let snow: Double?
     let low: Double?
@@ -136,18 +168,11 @@ struct Conditions: Decodable {
     let agreement: Agreement?
     let models: [ModelSnow]
 
-    func symbol(night: Bool = false) -> String {
-        if grade == .rain { return "cloud.rain.fill" }
-        if grade == .wet { return "cloud.sleet.fill" }
-        if let snow, snow >= 0.1 { return "cloud.snow.fill" }
-        return Self.sky(cloud, night: night)
-    }
-
-    static func sky(_ cloud: Double?, night: Bool) -> String {
-        guard let cloud else { return "minus" }
-        if cloud >= 75 { return "cloud.fill" }
-        if cloud >= 30 { return night ? "cloud.moon.fill" : "cloud.sun.fill" }
-        return night ? "moon.stars.fill" : "sun.max.fill"
+    func condition(night: Bool = false) -> WeatherCondition {
+        if grade == .rain { return .rain }
+        if grade == .wet, let rain, rain >= 1 { return .sleet }
+        if let snow, snow >= 0.1 { return .snow }
+        return .sky(cloud, night: night)
     }
 }
 
@@ -185,14 +210,18 @@ struct Hour: Identifiable, Decodable {
     let cloud: Double?
     var id: Date { start }
 
-    func symbol(in zone: TimeZone) -> String {
-        if (snow ?? 0) > 0 && (rain ?? 0) > 0 { return "cloud.sleet.fill" }
-        if (snow ?? 0) > 0 { return "cloud.snow.fill" }
-        if (rain ?? 0) > 0 { return "cloud.rain.fill" }
+    func isCurrent(at date: Date) -> Bool {
+        start <= date && date < start.addingTimeInterval(3600)
+    }
+
+    func condition(in zone: TimeZone) -> WeatherCondition {
+        if (snow ?? 0) > 0 && (rain ?? 0) > 0 { return .sleet }
+        if (snow ?? 0) > 0 { return .snow }
+        if (rain ?? 0) > 0 { return .rain }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let night = !(6..<18).contains(calendar.component(.hour, from: start))
-        return Conditions.sky(cloud, night: night)
+        return .sky(cloud, night: night)
     }
 }
 

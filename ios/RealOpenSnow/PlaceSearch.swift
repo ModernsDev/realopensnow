@@ -215,7 +215,7 @@ struct NearbyView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            PanelTitle("Nearby ski areas")
+            Label("Nearby ski areas", systemImage: "mountain.2").weatherHeading()
             let point = store.point(place)
             Map(interactionModes: [.pan, .zoom]) {
                 Marker(place.name, systemImage: "location.fill", coordinate: point.coordinates.location.coordinate)
@@ -255,6 +255,8 @@ struct NearbyView: View {
                 if item.id != nearby.last?.id { Divider() }
             }
         }
-        .paperCard()
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
+        .weatherCard()
     }
 }

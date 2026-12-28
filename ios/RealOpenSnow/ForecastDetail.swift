@@ -22,8 +22,8 @@ struct ForecastDetail: View {
         let hourly = selection.forecast.hourly(on: selection.date, part: part)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(day?.label("MMMMEEEEd") ?? selection.date).font(.title.bold())
+                VStack(alignment: .leading, spacing: 17) {
+                    Text(day?.label("MMMMEEEEd") ?? selection.date).pageTitle()
                     Picker("Period", selection: $part) {
                         Text("Full day").tag(Period.Part?.none)
                         Text("Day").tag(Period.Part.day as Period.Part?)
@@ -39,11 +39,6 @@ struct ForecastDetail: View {
                         } else {
                             HourlyStrip(hours: hourly.hours, place: selection.place,
                                         title: historical ? "Hourly estimates" : "Hourly forecast", partial: hourly.partial)
-                                .background(
-                                    LinearGradient(colors: [Color(red: 0.13, green: 0.36, blue: 0.61), .dusk],
-                                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                )
                         }
                         overview(weather, historical: historical)
                         if store.showModelComparison && !weather.models.isEmpty {
@@ -57,7 +52,7 @@ struct ForecastDetail: View {
                         ContentUnavailableView("No data for this period", systemImage: "cloud.slash")
                     }
                 }
-                .padding(18)
+                .padding(17)
                 .foregroundStyle(Color.ink)
             }
             .background(Color.mist)
@@ -78,6 +73,7 @@ struct ForecastDetail: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                     Text(units.amount(weather.snow))
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .foregroundStyle(Color.alpine)
                     Label(weather.grade.title, systemImage: "circle.fill")
                         .labelStyle(.titleAndIcon)
                         .font(.subheadline.weight(.semibold))
@@ -111,8 +107,7 @@ struct ForecastDetail: View {
     private func modelChart(_ weather: Conditions, past: Bool) -> some View {
         let maximum = max(0.1, weather.models.map(\.snow).max() ?? 0)
         let units = store.units
-        return VStack(alignment: .leading, spacing: 13) {
-            PanelTitle("Model comparison")
+        return InfoPanel(title: "Model comparison") {
             if let agreement = weather.agreement, !past {
                 Label(agreement.title, systemImage: "chart.bar.xaxis")
                     .font(.subheadline.weight(.medium))
@@ -141,6 +136,5 @@ struct ForecastDetail: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .paperCard()
     }
 }

@@ -44,6 +44,7 @@ struct SettingsView: View {
                     Link("RealOpenSnow", destination: URL(string: "https://snow.moderns.dev")!)
                 }
             }
+            .mistBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

@@ -24,12 +24,13 @@ struct WeatherScreen: View {
         let observation = station?.fresh(station?.tempC, at: store.now)
         let temperature = hour?.temperature ?? observation?.value
         ScrollView {
-            LazyVStack(spacing: 12) {
-                WeatherHero(place: current, forecast: forecast, hour: hour, observation: observation)
-                    .padding(.bottom, 12)
+            LazyVStack(alignment: .leading, spacing: 17) {
+                VStack(alignment: .leading, spacing: 4) {
+                    locationInfo
+                    SnowBanner(place: current, forecast: forecast, hour: hour, observation: observation)
+                }
                 if let message = store.failures[point.id] {
                     RetryMessage(error: message) { await refresh() }
-                        .weatherCard()
                 }
                 if let forecast {
                     if !hours.isEmpty {
@@ -44,23 +45,19 @@ struct WeatherScreen: View {
                     NearbyView(place: current, nearby: nearby)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 17)
+            .padding(.bottom, 22)
         }
-        .scrollIndicators(.hidden)
         .id(point.id)
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top > 125
+            geometry.contentOffset.y + geometry.contentInsets.top > 180
         } action: { _, collapsed in
             withAnimation(.easeInOut(duration: 0.2)) { compact = collapsed }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             topBar(today: forecast?.days.first?.weather)
         }
-        .background {
-            MountainSky(zone: current.zone, now: store.now, cloud: hour?.cloud)
-        }
-        .toolbarColorScheme(.dark, for: .navigationBar, .tabBar)
+        .background(Color.mist)
         .refreshable { await refresh() }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: point.id) {
@@ -98,105 +95,117 @@ struct WeatherScreen: View {
 
     private func topBar(today: Conditions?) -> some View {
         HStack(spacing: 8) {
-            HStack(spacing: 0) {
-                if place == nil {
-                    Button {
-                        locator.locate(store)
-                    } label: {
-                        Group {
-                            if locator.busy {
-                                ProgressView().tint(.white)
-                            } else {
-                                Image(systemName: store.showingDeviceLocation ? "location.fill" : "location")
-                            }
-                        }
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .disabled(locator.busy)
-                    .accessibilityLabel(locator.busy ? "Locating…" : (store.showingDeviceLocation ? "My Location" : "Use my location"))
-                    .accessibilityIdentifier("locate")
-                    Button { search = true } label: {
-                        Image(systemName: "magnifyingglass").frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Find a location")
-                    .accessibilityIdentifier("find-location")
-                } else {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.backward").frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Back")
+            if place != nil {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.backward").roundAction()
                 }
+                .accessibilityLabel("Back")
             }
-            .background(.white.opacity(0.14), in: Capsule())
-            .frame(width: 88, alignment: .leading)
-            Spacer(minLength: 0)
-            if compact {
-                VStack(spacing: 2) {
-                    Text(current.name).font(.headline)
+            VStack(alignment: .leading, spacing: 1) {
+                if compact {
+                    Text(current.name).font(.headline).foregroundStyle(Color.ink)
                     if let today {
-                        Label("Today \(store.units.amount(today.snow))", systemImage: "snowflake")
-                            .font(.subheadline)
+                        Text("Today \(store.units.amount(today.snow))")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.alpine)
+                    }
+                } else {
+                    Text(current.name).pageTitle()
+                }
+            }
+            .lineLimit(compact ? 1 : 2)
+            .minimumScaleFactor(0.72)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            StarButton(place: current)
+                .font(.headline)
+                .background(Circle().fill(Color.paper).padding(1))
+            Button { settings = true } label: {
+                Image(systemName: "gearshape").roundAction()
+            }
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("settings")
+            if place == nil {
+                Button { search = true } label: {
+                    Image(systemName: "magnifyingglass").roundAction(prominent: true)
+                }
+                .accessibilityLabel("Find a location")
+                .accessibilityIdentifier("find-location")
+            }
+        }
+        .padding(.horizontal, 17)
+        .padding(.top, 7)
+        .padding(.bottom, compact ? 7 : 0)
+        .background(Color.mist)
+        .overlay(alignment: .bottom) { if compact { Divider() } }
+    }
+
+    private var locationInfo: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                region.fixedSize()
+                Spacer(minLength: 0)
+                elevation.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                region
+                elevation
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .frame(minHeight: 44)
+    }
+
+    private var region: some View {
+        HStack(spacing: 6) {
+            if place == nil {
+                Button { locator.locate(store) } label: {
+                    Group {
+                        if locator.busy {
+                            ProgressView()
+                        } else {
+                            Image(systemName: store.showingDeviceLocation ? "location.fill" : "location")
+                        }
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                }
+                .padding(.horizontal, -11)
+                .disabled(locator.busy)
+                .accessibilityLabel(locator.busy ? "Locating…" : (store.showingDeviceLocation ? "My Location" : "Use my location"))
+                .accessibilityIdentifier("locate")
+            }
+            if !current.isPin || current.name != current.subtitle {
+                Text(current.subtitle).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private var elevation: some View {
+        if current.points.count > 1 {
+            Menu {
+                Picker("Forecast elevation", selection: Binding(get: { point }, set: { store.select($0, for: current) })) {
+                    ForEach(current.points) { point in
+                        Text("\(point.kind.title) · \(store.units.elevation(point.elevation))").tag(point)
                     }
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                StarButton(place: current, light: true)
-                Button { settings = true } label: {
-                    Image(systemName: "gearshape").frame(width: 44, height: 44).contentShape(Rectangle())
+            } label: {
+                HStack(spacing: 5) {
+                    Text("\(point.kind.title) \(store.units.elevation(point.elevation))")
+                    Image(systemName: "chevron.down").font(.caption2.bold())
                 }
-                .accessibilityLabel("Settings")
-                .accessibilityIdentifier("settings")
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .background(.white.opacity(0.14), in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .font(.headline)
-        .foregroundStyle(.white)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
-        .background {
-            if compact {
-                Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark).ignoresSafeArea(edges: .top)
-            }
+            .accessibilityIdentifier("choose-elevation")
+        } else {
+            Text(store.units.elevation(point.elevation)).foregroundStyle(.secondary)
         }
     }
 }
 
-private struct MountainSky: View {
-    let zone: TimeZone
-    let now: Date
-    let cloud: Double?
-
-    var body: some View {
-        let hour = Calendar.current.dateComponents(in: zone, from: now).hour ?? 12
-        let night = !(6..<18).contains(hour)
-        GeometryReader { area in
-            Image("Ridge")
-                .resizable()
-                .scaledToFill()
-                .frame(width: area.size.width, height: area.size.height)
-                .offset(x: -max(0, area.size.height - area.size.width) * 0.20)
-                .clipped()
-                .saturation(1 - (cloud ?? 0) / 160)
-                .overlay {
-                    LinearGradient(colors: [Color.dusk.opacity(night ? 0.65 : 0.16),
-                                            Color.dusk.opacity(night ? 0.38 : 0.19),
-                                            Color.dusk.opacity(0.75)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-}
-
-private struct WeatherHero: View {
+private struct SnowBanner: View {
     @Environment(SnowStore.self) private var store
-    @Environment(\.dynamicTypeSize) private var textSize
     let place: Place
     let forecast: Forecast?
     let hour: Hour?
@@ -205,107 +214,64 @@ private struct WeatherHero: View {
     private var units: Units { store.units }
 
     var body: some View {
-        let today = forecast?.days.first?.weather
-        let active = forecast?.periods.first { $0.start <= store.now && $0.end > store.now }
-        VStack(spacing: 0) {
-            Text(place.name)
-                .font(.largeTitle.weight(.medium))
-                .lineLimit(2)
-                .minimumScaleFactor(0.72)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            elevation
-            if let today {
-                VStack(spacing: 0) {
-                    Label("Today’s snowfall forecast", systemImage: "snowflake")
-                        .font(.headline)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(units.snow(today.snow))
-                            .font(.system(size: 78, weight: .medium, design: .rounded))
-                        if today.snow != nil {
-                            Text(verbatim: units.snowUnit).font(.title.weight(.medium))
-                        }
-                    }
+        VStack(alignment: .leading, spacing: 7) {
+            Label("Today’s snowfall forecast", systemImage: "snowflake")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.sun)
+            if let today = forecast?.days.first?.weather {
+                Text(units.amount(today.snow))
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.65)
+                    .minimumScaleFactor(0.7)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) {
+                        currentWeather
+                        temperatures(today)
+                    }
+                    VStack(alignment: .leading, spacing: 5) {
+                        currentWeather
+                        temperatures(today)
+                    }
                 }
-                .padding(.vertical, 6)
-                .accessibilityElement(children: .combine)
-            } else if store.isLoading(place) || store.failures[store.point(place).id] == nil {
-                ProgressView("Loading forecast…").tint(.white).padding(.vertical, 40)
+                .font(.subheadline.weight(.medium))
             } else {
-                Text("Forecast unavailable").font(.headline).padding(.vertical, 24)
-            }
-            if let temperature = hour?.temperature ?? observation?.value {
-                HStack(spacing: 6) {
-                    if let condition = hour?.condition(in: place.zone), condition != .unknown {
-                        Text(condition.title)
-                    }
-                    Text(units.temperature(temperature))
-                    if hour?.temperature == nil, let time = observation?.observedAt {
-                        Text("Station \(time.local(place.zone, "jm"))")
-                    }
+                if store.isLoading(place) || store.failures[store.point(place).id] == nil {
+                    ProgressView("Loading forecast…").tint(.white)
+                } else {
+                    Text("Forecast unavailable").font(.headline)
                 }
-                .font(.headline)
-            } else if let active {
-                HStack {
-                    WeatherSymbol(weather: active.weather, night: active.part == .night)
-                    Text(active.part == .night ? "Night forecast" : "Day forecast")
-                    Text("\(units.temperature(active.weather.low)) – \(units.temperature(active.weather.high))")
-                }
-                .font(.headline)
-            }
-            if let today {
-                HStack(spacing: 14) {
-                    Text("High \(units.temperature(today.high))")
-                    Text("Low \(units.temperature(today.low))")
-                }
-                .font(.subheadline)
-                .padding(.top, 2)
+                currentWeather.font(.subheadline.weight(.medium))
             }
         }
-        .foregroundStyle(.white)
-        .shadow(color: Color.dusk.opacity(0.44), radius: 5, y: 1)
-        .environment(\.colorScheme, .dark)
-        .frame(maxWidth: .infinity, minHeight: 242)
+        .padding(.trailing, 48)
+        .mountainBanner(.ridge, alignment: .topTrailing)
     }
 
-    private var elevation: some View {
-        let point = store.point(place)
-        let stacked = textSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 6))
-        return layout {
-            if !place.isPin || place.name != place.subtitle {
-                Text(place.subtitle)
-                if !stacked { Text("·") }
-            }
-            if place.points.count > 1 {
-                Menu {
-                    Picker("Forecast elevation", selection: Binding(get: { point }, set: { store.select($0, for: place) })) {
-                        ForEach(place.points) { p in
-                            Text("\(p.kind.title) · \(units.elevation(p.elevation))").tag(p)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("\(point.kind.title) \(units.elevation(point.elevation))")
-                        Image(systemName: "chevron.down").font(.caption2.bold())
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+    @ViewBuilder private var currentWeather: some View {
+        if let temperature = hour?.temperature ?? observation?.value {
+            HStack(spacing: 5) {
+                if let condition = hour?.condition(in: place.zone), condition != .unknown {
+                    Text(condition.title)
                 }
-                .accessibilityIdentifier("choose-elevation")
-                .layoutPriority(1)
-            } else {
-                Text(units.elevation(point.elevation)).frame(minHeight: 44)
+                Text(units.temperature(temperature)).bold()
+                if hour?.temperature == nil, let time = observation?.observedAt {
+                    Text("Station \(time.local(place.zone, "jm"))")
+                }
+            }
+        } else if let active = forecast?.periods.first(where: { $0.start <= store.now && $0.end > store.now }) {
+            HStack(spacing: 5) {
+                Image(systemName: active.weather.condition(night: active.part == .night).rawValue)
+                Text(active.part == .night ? "Night forecast" : "Day forecast")
+                Text("\(units.temperature(active.weather.low)) – \(units.temperature(active.weather.high))")
             }
         }
-        .padding(.vertical, stacked ? 4 : -6)
-        .font(.subheadline.weight(.medium))
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-        .foregroundStyle(.white.opacity(0.9))
-        .tint(.white)
+    }
+
+    private func temperatures(_ today: Conditions) -> some View {
+        HStack(spacing: 9) {
+            Text("High \(units.temperature(today.high))")
+            Text("Low \(units.temperature(today.low))")
+        }
     }
 }
 
@@ -317,23 +283,20 @@ private struct SnowSummary: View {
     let select: (ForecastSelection) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Label("Snowfall", systemImage: "snowflake").weatherHeading()
-            Divider()
+        InfoPanel(title: "Snowfall") {
             let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 6))
             layout {
                 snowStat("Today", forecast.days.first?.weather.snow)
                 snowStat("3 days", forecast.days.prefix(3).snowfall)
                 snowStat("7 days", forecast.days.prefix(7).snowfall)
             }
-            .padding(.vertical, 14)
             if let best = forecast.snowiestNight(from: store.now) {
                 Divider()
                 Button {
                     select(ForecastSelection(place: place, forecast: forecast, date: best.date, part: .night))
                 } label: {
                     HStack(spacing: 11) {
-                        Image(systemName: "moon.stars.fill").font(.title3)
+                        Image(systemName: "moon.stars.fill").font(.title3).foregroundStyle(Color.alpine)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Snowiest night").font(.subheadline.bold())
                             Text("\(best.start.local(place.zone, "MMMEd")) → \(best.end.local(place.zone, "EEE"))")
@@ -341,18 +304,16 @@ private struct SnowSummary: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text(store.units.amount(best.weather.snow)).font(.headline)
+                        Text(store.units.amount(best.weather.snow)).snowAmount()
                         Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.secondary)
                     }
-                    .padding(.vertical, 14)
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("snowiest-night")
             }
         }
-        .padding(.horizontal, 16)
-        .weatherCard()
     }
 
     private func snowStat(_ label: LocalizedStringKey, _ cm: Double?) -> some View {
@@ -360,9 +321,7 @@ private struct SnowSummary: View {
         return layout {
             Text(label).font(.subheadline).foregroundStyle(.secondary)
             if textSize.isAccessibilitySize { Spacer() }
-            Text(store.units.amount(cm)).font(.title2.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            Text(store.units.amount(cm)).snowAmount()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -377,47 +336,42 @@ private struct DayNightView: View {
 
     var body: some View {
         let periods = forecast.periods.filter { $0.end > store.now }.prefix(6)
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 0) {
-                Label("Day & night", systemImage: "sun.horizon").weatherHeading()
-                Divider()
-            }
-            ForEach(periods) { period in
-                Button {
-                    select(ForecastSelection(place: place, forecast: forecast, date: period.date, part: period.part))
-                } label: {
-                    HStack(spacing: 12) {
-                        WeatherSymbol(weather: period.weather, night: period.part == .night)
-                            .font(.title3)
-                            .frame(width: 28)
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 4) {
-                                Text(period.start.local(place.zone, "EEE"))
-                                Text(period.part == .night ? "night" : "day")
+        if !periods.isEmpty {
+            InfoPanel(title: "Day & night") {
+                ForEach(periods) { period in
+                    Button {
+                        select(ForecastSelection(place: place, forecast: forecast, date: period.date, part: period.part))
+                    } label: {
+                        HStack(spacing: 12) {
+                            WeatherSymbol(weather: period.weather, night: period.part == .night)
+                                .font(.title3)
+                                .frame(width: 28)
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 4) {
+                                    Text(period.start.local(place.zone, "EEE"))
+                                    Text(period.part == .night ? "night" : "day")
+                                }
+                                .font(.subheadline.bold())
+                                Text(period.weather.grade.title)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
                             }
-                            .font(.subheadline.bold())
-                            Text(period.weather.grade.title)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 3) {
+                                Text(store.units.amount(period.weather.snow)).snowAmount()
+                                Text("\(store.units.temperature(period.weather.low)) / \(store.units.temperature(period.weather.high))")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text(store.units.amount(period.weather.snow)).font(.headline.monospacedDigit())
-                            Text("\(store.units.temperature(period.weather.low)) / \(store.units.temperature(period.weather.high))")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    if period.id != periods.last?.id { Divider() }
                 }
-                .buttonStyle(.plain)
-                if period.id != periods.last?.id { Divider() }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 16)
-        .weatherCard()
     }
 }
 
@@ -426,11 +380,7 @@ private struct StationView: View {
     let place: Place
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                Label("Nearby station", systemImage: "antenna.radiowaves.left.and.right").weatherHeading()
-                Divider()
-            }
+        InfoPanel(title: "Nearby station") {
             if let info = store.stations[place.id] {
                 let snow = info.fresh(info.newSnow, at: store.now)
                 let depth = info.fresh(info.depth, at: store.now)
@@ -454,9 +404,6 @@ private struct StationView: View {
                 Text(error).font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 16)
-        .weatherCard()
     }
 
     private func reading(_ reading: Station.Reading?) -> String {

@@ -76,6 +76,7 @@ struct PlaceSearch: View {
                     }
                 }
             }
+            .mistBackground()
             .navigationTitle(adding ? "Add favorites" : "Find a location")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Ski area, city or coordinates")
@@ -180,6 +181,7 @@ private struct PinEditor: View {
                 if let failure { Text(failure).foregroundStyle(.red) }
                 if resolving { ProgressView() }
             }
+            .mistBackground()
             .navigationTitle("Custom location")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { name = item.name }
@@ -214,8 +216,7 @@ struct NearbyView: View {
     let nearby: [NearbyPlace]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("Nearby ski areas", systemImage: "mountain.2").weatherHeading()
+        InfoPanel(title: "Nearby ski areas") {
             let point = store.point(place)
             Map(interactionModes: [.pan, .zoom]) {
                 Marker(place.name, systemImage: "location.fill", coordinate: point.coordinates.location.coordinate)
@@ -247,7 +248,7 @@ struct NearbyView: View {
                             Image(systemName: "chevron.forward").font(.caption2.bold()).foregroundStyle(.tertiary)
                         }
                         .contentShape(Rectangle())
-                        .frame(minHeight: 38)
+                        .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
                     StarButton(place: item.place)
@@ -255,8 +256,5 @@ struct NearbyView: View {
                 if item.id != nearby.last?.id { Divider() }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 16)
-        .weatherCard()
     }
 }

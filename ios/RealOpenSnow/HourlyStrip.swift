@@ -36,6 +36,7 @@ private enum HourlyMetric: CaseIterable {
 
 struct HourlyStrip: View {
     @Environment(SnowStore.self) private var store
+    @ScaledMetric(relativeTo: .subheadline) private var minimumWidth: CGFloat = 64
     @State private var metric = HourlyMetric.snow
     let hours: [Hour]
     let place: Place
@@ -44,11 +45,9 @@ struct HourlyStrip: View {
 
     var body: some View {
         let units = store.units
-        VStack(spacing: 0) {
-            WeatherHeader {
-                Label(title, systemImage: "clock")
-                    .weatherHeading()
-            } action: {
+        let columnWidth = minimumWidth
+        VStack(alignment: .leading, spacing: 7) {
+            PanelHeader(title: title) {
                 Menu {
                     Picker("Hourly forecast", selection: $metric) {
                         ForEach(HourlyMetric.allCases, id: \.self) { option in
@@ -56,62 +55,55 @@ struct HourlyStrip: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 5) {
-                        Text("\(metric.name) · \(metric.unit(units))")
-                        Image(systemName: "chevron.down").font(.caption2.bold())
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .frame(minHeight: 44)
+                    PanelMenuLabel(value: "\(metric.name) · \(metric.unit(units))")
                 }
                 .accessibilityIdentifier("hourly-metric")
             }
-            .padding(.horizontal, 16)
-            Divider().padding(.horizontal, 16)
             ScrollViewReader { reader in
                 ScrollView(.horizontal) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 0) {
                         ForEach(hours) { hour in
                             let current = hour.isCurrent(at: store.now)
-                            VStack(spacing: 10) {
+                            VStack(spacing: 6) {
                                 Text(current ? String(localized: "Now") : timeLabel(hour.start))
-                                    .font(.subheadline.weight(.medium))
+                                    .font(.subheadline.weight(current ? .bold : .medium))
+                                    .foregroundStyle(current ? Color.alpine : .secondary)
                                 WeatherSymbol(hour.condition(in: place.zone))
-                                    .font(.system(size: 23))
-                                    .frame(height: 26)
+                                    .font(.title3)
+                                    .frame(minHeight: 24)
                                 Text(metric.label(hour, units))
-                                    .font(.title3.weight(.medium))
+                                    .font(.system(.headline, design: .rounded, weight: .bold))
+                                    .foregroundStyle(Color.ink)
                             }
                             .lineLimit(1)
-                            .frame(minWidth: 45)
+                            .minimumScaleFactor(0.72)
+                            .padding(.vertical, 7)
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                width / max(1, (width / columnWidth).rounded(.down))
+                            }
+                            .background(current ? Color.alpine.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 12))
                             .accessibilityElement(children: .combine)
                         }
                     }
-                    .padding(.vertical, 15)
                     .scrollTargetLayout()
                 }
-                .contentMargins(.horizontal, 12, for: .scrollContent)
                 .scrollIndicators(.hidden)
                 .scrollTargetBehavior(.viewAligned)
-                .mask {
-                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04),
-                                           .init(color: .black, location: 0.96), .init(color: .clear, location: 1)],
-                                   startPoint: .leading, endPoint: .trailing)
-                }
                 .onAppear {
                     if let current = hours.first(where: { $0.isCurrent(at: store.now) }), current.id != hours.first?.id {
-                        reader.scrollTo(current.id, anchor: .center)
+                        reader.scrollTo(current.id, anchor: .leading)
                     }
                 }
             }
             .id(hours.first?.start)
+            .paperCard(padding: 8)
             if partial {
                 Text("Partial data")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, 5)
             }
         }
-        .weatherCard()
     }
 
     private func timeLabel(_ date: Date) -> String {

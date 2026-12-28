@@ -138,7 +138,8 @@
 "No qualifying night in the next seven" = "未来七晚暂无符合条件的预报";
 "The most snow over seven nights rated good or excellent, excluding wide, uncertain or single-model forecasts." = "比较未来七晚，只看雪质为好或极好的预报，排除模型分歧大、降雪不确定或仅有单一模型的时段，再按雪量选出最高的一晚。";
 "Partial data" = "部分数据缺失";
-"10-Day Forecast" = "10 天预报";
+"Next 10 days" = "未来 10 天";
+"Daily" = "逐日预报";
 "Advanced" = "高级功能";
 "Compare weather models" = "多模型对比";
 "Show snowfall by model in forecast details and model agreement in Favorites. The forecast still combines up to 12 models." = "开启后，预报详情会列出各模型的降雪量，收藏页会显示模型一致性。综合预报仍使用最多 12 个模型加权计算。";

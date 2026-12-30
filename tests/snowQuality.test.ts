@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { snowLevel, snowQuality, type SnowGrade } from '../src/snowQuality.ts'
+import { gradeStyle, snowGrades, snowLevel, snowQuality, type SnowGrade } from '../src/snowQuality.ts'
 import type { DailySeries } from '../src/weather.ts'
 
 function series(...days: [number | null, number | null, number | null][]): DailySeries {
@@ -13,6 +13,24 @@ function series(...days: [number | null, number | null, number | null][]): Daily
     },
   }
 }
+
+test('each snow grade has a distinct fill and readable badge text', () => {
+  const luminance = (hex: string) => {
+    assert.match(hex, /^#[0-9a-f]{6}$/i)
+    const [r, g, b] = hex.slice(1).match(/../g)!.map(byte => parseInt(byte, 16) / 255)
+      .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const grades = Object.keys(snowGrades) as SnowGrade[]
+  const fills = new Set<string>()
+  for (const grade of grades) {
+    const { backgroundColor, color } = gradeStyle(grade)
+    fills.add(backgroundColor)
+    const [dark, light] = [luminance(backgroundColor), luminance(color)].sort((a, b) => a - b)
+    assert.ok((light + 0.05) / (dark + 0.05) >= 4.5, grade)
+  }
+  assert.equal(fills.size, grades.length)
+})
 
 test('snow grades follow precipitation priority and exact thresholds', () => {
   const cases: [number | null, number | null, number | null, SnowGrade][] = [

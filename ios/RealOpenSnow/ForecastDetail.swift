@@ -73,11 +73,7 @@ struct ForecastDetail: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                     Text(units.amount(weather.snow))
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .foregroundStyle(Color.alpine)
-                    Label(weather.grade.title, systemImage: "circle.fill")
-                        .labelStyle(.titleAndIcon)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(weather.grade.color)
+                    GradeBadge(grade: weather.grade)
                 }
                 Spacer()
                 WeatherSymbol(weather: weather, night: part == .night)

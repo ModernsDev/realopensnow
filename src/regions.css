@@ -19,10 +19,9 @@
 .region-map-label strong { font-weight: 600; }
 .region-map-label .region-snow-total { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .region-quality-status { margin-top: 2px; }
-.snow-quality-icon { display: inline-grid; place-items: center; width: 16px; height: 16px; font: bold 13px/1 system-ui; }
-.snow-quality-icon.powder { color: #126d39; }
-.snow-quality-icon.cement { color: #9a4e05; }
-.snow-quality-icon.mix { color: #b52638; }
+.region-quality-label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.snow-quality-icon { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font: bold 13px/1 system-ui; font-variant-emoji: text; }
+.snow-quality-icon + .snow-quality-icon { margin-left: 2px; }
 .region-page > p { max-width: 110ch; line-height: 1.7; color: var(--muted); }
 .region-page h2 { margin-bottom: 8px; }
 .region-page > .table-scroll { margin: 18px 0; }

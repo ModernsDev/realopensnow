@@ -241,8 +241,12 @@ struct FavoritesScreen: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         let weather = pick.night.weather
-                        Text([weather.grade.title, store.showModelComparison ? weather.agreement?.title : nil].compactMap { $0 }.joined(separator: " · "))
-                            .font(.footnote.weight(.medium))
+                        HStack(spacing: 7) {
+                            GradeBadge(grade: weather.grade)
+                            if store.showModelComparison, let agreement = weather.agreement {
+                                Text(agreement.title).font(.footnote.weight(.medium))
+                            }
+                        }
                     }
                     .padding(.trailing, 64)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -320,9 +324,7 @@ private struct FavoriteRow: View {
                 } else if let forecast, period == .tonight,
                           let night = forecast.nights(from: store.now).first {
                     VStack(alignment: .trailing, spacing: 4) {
-                        Text(night.weather.grade.title)
-                            .foregroundStyle(night.weather.grade.color)
-                            .font(.footnote.bold())
+                        GradeBadge(grade: night.weather.grade)
                         if store.showModelComparison, let agreement = night.weather.agreement {
                             Text(agreement.title).font(.caption).foregroundStyle(.secondary)
                         }
@@ -332,7 +334,7 @@ private struct FavoriteRow: View {
                         ForEach(period.days(in: forecast)) { day in
                             let value = day.weather.snow ?? 0
                             RoundedRectangle(cornerRadius: 3)
-                                .fill(value > 0 ? day.weather.grade.color.gradient : Color.secondary.opacity(0.22).gradient)
+                                .fill(day.weather.grade.colors.fill)
                                 .frame(width: period == .fifteen ? 5 : period == .three ? 20 : 12, height: max(value > 0 ? 4 : 2, value / maxSnow * 38))
                                 .opacity(day.weather.snow == nil ? 0 : 1)
                         }

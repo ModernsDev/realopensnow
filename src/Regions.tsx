@@ -2,7 +2,7 @@ import { memo, useEffect, useState } from 'react'
 
 import { PeriodPicker } from './PeriodPicker'
 import { defaultPeriod, forecastPeriods, siteWeather } from './weather'
-import { RegionMap, boundaries, regionLabel, snowQuality, type SnowQuality } from './RegionMap'
+import { RegionMap, RegionCondition, boundaries, regionLabel, type SnowQuality } from './RegionMap'
 import { t } from './i18n'
 import { snow } from './weather'
 import { temp, type Units } from './units'
@@ -33,7 +33,7 @@ function conditions(sample: Sample | undefined, start: number, end: number, unit
     return [highs[i] <= -4 ? 'powder' : 'cement']
   }))]
   return { qualities, text: range + (warmSnowDay ? t(' · 降雪日有湿化风险', ' · snow may turn wet on snowy days') : '') +
-    (thaw ? t(' · 后续有回暖风险', ' · warm-up risk afterwards') : '') + ' · ' + qualities.map(q => snowQuality[q].name).join(' / ') }
+    (thaw ? t(' · 后续有回暖风险', ' · warm-up risk afterwards') : '') }
 }
 
 export const Regions = memo(function Regions({ units }: { units: Units }) {
@@ -74,7 +74,7 @@ export const Regions = memo(function Regions({ units }: { units: Units }) {
     <RegionMap units={units} rows={rows} selected={selected} onSelect={setSelected} />
     {error ? <p role="alert">{error}</p> : !samples ? <p role="status">{t('正在获取北美山地预报…', 'Loading mountain forecasts…')}</p> : <>
       <h2>{t('区域对比', 'Region comparison')}</h2>
-      <div className="table-scroll" tabIndex={0} aria-label={t('区域对比，可横向滚动', 'Region comparison, scrolls horizontally')}><table style={{minWidth:680}}><thead><tr><th>{t('山地气候区', 'Mountain region')}</th><th>{t('代表点', 'Sample points')}</th><th>{t('各点新雪', 'New snow per point')} ({units.snow})</th><th>{t('气温与雪质趋势', 'Temperature and snow quality')}</th></tr></thead><tbody>{rows.map(r => <tr key={r.name}><th><button aria-pressed={selected === r.name} onClick={() => setSelected(r.name)}>{regionLabel(r.name)}</button></th><td>{r.points}</td><td>{r.totals.map(v => v === null ? t('缺测', 'n/a') : snow(v, units.snow)).join(' / ')}</td><td>{r.conditions.map((c,i) => <div key={i}>{r.points.split(' / ')[i]}{t('：', ': ')}{c.text}</div>)}</td></tr>)}</tbody></table></div>
+      <div className="table-scroll" tabIndex={0} aria-label={t('区域对比，可横向滚动', 'Region comparison, scrolls horizontally')}><table style={{minWidth:680}}><thead><tr><th>{t('山地气候区', 'Mountain region')}</th><th>{t('代表点', 'Sample points')}</th><th>{t('各点新雪', 'New snow per point')} ({units.snow})</th><th>{t('气温与雪质趋势', 'Temperature and snow quality')}</th></tr></thead><tbody>{rows.map(r => <tr key={r.name}><th><button aria-pressed={selected === r.name} onClick={() => setSelected(r.name)}>{regionLabel(r.name)}</button></th><td>{r.points}</td><td>{r.totals.map(v => v === null ? t('缺测', 'n/a') : snow(v, units.snow)).join(' / ')}</td><td>{r.conditions.map((c,i) => <div key={i}>{r.points.split(' / ')[i]}{t('：', ': ')}<RegionCondition condition={c} /></div>)}</td></tr>)}</tbody></table></div>
       </>}
     
   </section>

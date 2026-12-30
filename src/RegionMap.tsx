@@ -1,9 +1,10 @@
 import { en, t } from './i18n'
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './regions.css'
 import { snow } from './weather'
+import { gradeStyle } from './snowQuality'
 import type { Units } from './units'
 
 export type MapRegion = { name: string; points: string; totals: (number | null)[]; floor: number; conditions: { text: string; qualities: SnowQuality[] }[]; boundary: L.LatLngTuple[] }
@@ -23,12 +24,23 @@ export const boundaries = {
 
 const bounds = L.latLngBounds(Object.values(boundaries).flat())
 
-export const snowQuality = {
-  powder: { name: t('普通粉', 'Powder'), mark: '❄' },
-  cement: { name: t('水泥粉', 'Dense snow'), mark: '●' },
-  mix: { name: t('冰水混合', 'Wet mix'), mark: '☂' },
+const snowQuality = {
+  powder: { name: t('普通粉', 'Powder'), mark: '❄', style: gradeStyle('good') },
+  cement: { name: t('水泥粉', 'Dense snow'), mark: '●', style: gradeStyle('wet') },
+  mix: { name: t('冰水混合', 'Wet mix'), mark: '☂', style: gradeStyle('rain') },
 }
 export type SnowQuality = keyof typeof snowQuality
+
+function QualityLabel({ quality }: { quality: SnowQuality }) {
+  const { name, mark, style } = snowQuality[quality]
+  return <span className="region-quality-label"><i className="snow-quality-icon" style={style} aria-hidden="true">{mark}</i>{name}</span>
+}
+
+export function RegionCondition({ condition }: { condition: MapRegion['conditions'][number] }) {
+  return <>{condition.text}{condition.qualities.map((quality, i) =>
+    <Fragment key={quality}>{i ? ' / ' : ' · '}<QualityLabel quality={quality} /></Fragment>
+  )}</>
+}
 
 const labelNames: Record<string, string> = en ? {
   '太平洋西北沿海山地': 'Pacific NW',
@@ -109,7 +121,8 @@ export function RegionMap({ units, rows, selected, onSelect }: { units: Units; r
         status.className = 'region-quality-status'
         for (const quality of qualities) {
           const icon = document.createElement('i')
-          icon.className = 'snow-quality-icon ' + quality
+          icon.className = 'snow-quality-icon'
+          Object.assign(icon.style, snowQuality[quality].style)
           icon.textContent = snowQuality[quality].mark
           status.append(icon)
         }
@@ -165,6 +178,6 @@ export function RegionMap({ units, rows, selected, onSelect }: { units: Units; r
   }, [boundary])
   return <div className="atlas"><div className="atlas-map" ref={container} aria-label={t('北美西部山地降雪地图', 'Western North America mountain snowfall map')} />
     <button className="atlas-reset" onClick={() => { onSelect(null); map.current!.fitBounds(bounds.pad(0.12)) }}>{t('西部全景', 'Show all')}</button>
-    <div className="atlas-caption"><div><strong>{active ? regionLabel(active.name) : t('累计新雪', 'Total new snow')}</strong><small>{active ? active.points.split(' / ').map((p,i) => p + ' ' + snow(active.totals[i], units.snow) + ' ' + units.snow + t('，', ', ') + active.conditions[i].text).join(' · ') : t('两个代表点中的较低值', 'Lower of the two sample points')}</small></div><div className="atlas-scale atlas-snow" role="group" aria-label={t('累计新雪', 'Total new snow')}><strong>{t('累计新雪', 'Total new snow')} ({units.snow})</strong>{scale.slice().reverse().map(s => <span key={s.min}><i style={{background:s.color}} />{scaleLabel(s.min, units)}</span>)}</div><div className="atlas-scale atlas-quality" role="group" aria-label={t('雪质倾向', 'Snow quality')}><strong>{t('雪质倾向', 'Snow quality')}</strong>{Object.entries(snowQuality).map(([kind, q]) => <span key={kind}><i className={`snow-quality-icon ${kind}`} aria-hidden="true">{q.mark}</i>{q.name}</span>)}</div></div>
+    <div className="atlas-caption"><div><strong>{active ? regionLabel(active.name) : t('累计新雪', 'Total new snow')}</strong><small>{active ? active.points.split(' / ').map((p, i) => <Fragment key={p}>{i > 0 && ' · '}{p} {snow(active.totals[i], units.snow)} {units.snow}{t('，', ', ')}<RegionCondition condition={active.conditions[i]} /></Fragment>) : t('两个代表点中的较低值', 'Lower of the two sample points')}</small></div><div className="atlas-scale atlas-snow" role="group" aria-label={t('累计新雪', 'Total new snow')}><strong>{t('累计新雪', 'Total new snow')} ({units.snow})</strong>{scale.slice().reverse().map(s => <span key={s.min}><i style={{background:s.color}} />{scaleLabel(s.min, units)}</span>)}</div><div className="atlas-scale atlas-quality" role="group" aria-label={t('雪质倾向', 'Snow quality')}><strong>{t('雪质倾向', 'Snow quality')}</strong>{(Object.keys(snowQuality) as SnowQuality[]).map(quality => <QualityLabel key={quality} quality={quality} />)}</div></div>
   </div>
 }

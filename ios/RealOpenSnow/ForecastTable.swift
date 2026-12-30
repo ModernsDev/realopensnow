@@ -134,10 +134,8 @@ private struct ForecastColumn: View {
             Text(temperature).fontWeight(.semibold)
             Text(units.snow(snow))
                 .fontWeight(.bold)
-                .foregroundStyle((snow ?? 0) > 0 ? Color.alpine : .ink.opacity(0.6))
-            Text(grade.shortTitle)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(gradeColor)
+                .foregroundStyle((snow ?? 0) > 0 ? Color.ink : .ink.opacity(0.6))
+            GradeBadge(grade: grade, compact: true)
             Text(units.rain(rain, includeUnit: false))
             Text(units.wind(gust, includeUnit: false))
             Text(windFrom?.title ?? "—").font(.footnote.weight(.medium))
@@ -159,14 +157,5 @@ private struct ForecastColumn: View {
             "\(String(localized: "Wind from")) \(windFrom?.title ?? "—")",
             "\(String(localized: "Cloud cover")) \(clouds.map { $0 + "%" } ?? "—")"
         ].joined(separator: ", "))
-    }
-
-    private var gradeColor: Color {
-        switch grade {
-        case .unknown, .none: .ink.opacity(0.6)
-        case .light: .ink
-        case .good, .excellent: .alpine
-        case .wet, .rain: grade.color
-        }
     }
 }

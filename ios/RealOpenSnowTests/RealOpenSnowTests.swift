@@ -107,18 +107,16 @@ import Testing
     ] as [String: Any]
     let data = try JSONSerialization.data(withJSONObject: payload)
     let hourly = try await engine.forecast(data, point: "alta-base", timezone: "America/Denver")
-    #expect(hourly.nextHours(from: at).first?.temperature == -4)
     #expect(hourly.hours.prefix(6).map(\.windFrom) == [.N, .W, .NE, nil, nil, nil])
     #expect(hourly.hours.prefix(7).map(\.grade) == [.none, .wet, .rain, .light, .good, .excellent, .unknown])
     let current = try #require(hourly.hours.first)
+    #expect(current.temperature == -4)
     #expect(current.isCurrent(at: at))
     #expect(!hourly.hours[1].isCurrent(at: at))
     #expect(!current.isCurrent(at: at.addingTimeInterval(1800)))
     let denver = try #require(TimeZone(identifier: hourly.timezone))
     #expect(current.condition(in: denver) == .clear)
     #expect(current.condition(in: .gmt) == .sunny)
-    let later = hourly.nextHours(from: at.addingTimeInterval(1800))
-    #expect(later.count == 24 && later.first?.start == hourly.hours[1].start)
     #expect(hourly.hourly(on: dates[0], part: nil).partial)
     #expect(hourly.hourly(on: dates[2], part: nil).hours.isEmpty)
     await #expect(throws: WeatherError.invalid) {
@@ -194,7 +192,6 @@ import Testing
     let night = forecast.hourly(on: dates[14], part: .night)
     #expect(day.hours.map(\.start) == forecast.hours[343..<355].map(\.start))
     #expect(night.hours.map(\.start) == forecast.hours[355...366].map(\.start))
-    #expect(forecast.nextHours(from: start).count == 24)
 }
 
 @Test func stationReadingsExpireAndUseSelectedUnits() async throws {

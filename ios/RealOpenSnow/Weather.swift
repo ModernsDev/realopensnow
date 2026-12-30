@@ -278,10 +278,6 @@ struct Forecast: Decodable {
     let periods: [Period]
     let hours: [Hour]
 
-    func nextHours(from now: Date) -> [Hour] {
-        Array(hours.lazy.filter { $0.start.addingTimeInterval(3600) > now }.prefix(24))
-    }
-
     func hourly(on date: String, part: Period.Part?) -> (hours: [Hour], partial: Bool) {
         let range: Range<Date>
         if let part {
@@ -379,10 +375,10 @@ enum Units: String, Codable, CaseIterable {
         cm == nil ? "—" : "\(snow(cm)) \(snowUnit)"
     }
 
-    func temperature(_ celsius: Double?) -> String {
+    func temperature(_ celsius: Double?, includeUnit: Bool = false) -> String {
         guard let celsius else { return "—" }
         let n = self == .metric ? celsius : celsius * 1.8 + 32
-        return "\(Int(n.rounded()))°"
+        return "\(Int(n.rounded()))\(includeUnit ? temperatureUnit : "°")"
     }
 
     func wind(_ kmh: Double?, includeUnit: Bool = true) -> String {

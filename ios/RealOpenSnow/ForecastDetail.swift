@@ -31,7 +31,6 @@ struct ForecastDetail: View {
                     }
                     .pickerStyle(.segmented)
                     if let weather = part == nil ? day?.weather : period?.weather {
-                        overview(weather, historical: historical)
                         if hourly.hours.isEmpty {
                             Label("Hourly data unavailable for this period", systemImage: "clock.badge.exclamationmark")
                                 .font(.subheadline)
@@ -41,6 +40,7 @@ struct ForecastDetail: View {
                             HourlyForecast(hours: hourly.hours, place: selection.place,
                                            title: historical ? "Hourly estimates" : "Hourly forecast", partial: hourly.partial)
                         }
+                        overview(weather, historical: historical)
                         if store.showModelComparison && !weather.models.isEmpty {
                             modelChart(weather, past: past)
                         }

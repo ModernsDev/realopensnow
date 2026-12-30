@@ -28,6 +28,7 @@
 "Favorites" = "收藏";
 "Favorites and preferences are stored on this iPhone. Using GPS or a map pin sends coordinates to RealOpenSnow and Open-Meteo. Service logs may include these coordinates." = "收藏和偏好保存在这台 iPhone 上。使用定位或地图选点时，坐标会发送给 RealOpenSnow 和 Open-Meteo，并可能出现在服务日志中。";
 "Find a location" = "搜索地点";
+"Forecast details" = "预报详情";
 "Forecast elevation" = "预报海拔";
 "Forecast range" = "预报时段";
 "Forecast unavailable" = "预报暂不可用";
@@ -36,7 +37,7 @@
 "Good snow" = "好雪";
 "Gusts %@" = "阵风 %@";
 "Historical estimate" = "历史估算";
-"Historical estimates from past forecasts" = "历史降雪量根据过去的预报估算";
+"Historical estimates from past forecasts" = "历史数据根据过去的预报估算";
 "Imperial" = "英制";
 "Light snow" = "少量新雪";
 "Loading forecast…" = "正在获取预报…";
@@ -103,6 +104,7 @@
 "Station data from USDA NRCS, NOAA/NWS, JMA AMeDAS and CoCoRaHS (CC BY 3.0)." = "测站数据来自美国农业部 NRCS、NOAA/NWS、日本气象厅 AMeDAS 及 CoCoRaHS（CC BY 3.0）。";
 "Station site" = "测站";
 "Summit" = "山顶";
+"Tap a day for hourly details" = "轻点日期查看逐小时预报";
 "Temperature" = "气温";
 "Totals use local time at each location. Blue is snow, purple is wet snow and orange is rain." = "各地按当地时间累计。蓝色为降雪，紫色为湿雪，橙色为降雨。";
 "The latest forecast is out of date." = "最新预报已过期。";
@@ -123,7 +125,6 @@
 "Wet snow" = "湿雪";
 "Wide spread" = "模型分歧大";
 "Wind" = "风速";
-"Hourly" = "逐小时";
 "Hourly forecast" = "逐小时预报";
 "Hourly estimates" = "逐小时历史估算";
 "Hourly data unavailable for this period" = "所选时段暂无逐小时数据";
@@ -148,7 +149,6 @@
 "Rain and snow" = "雨夹雪";
 "High %@" = "最高 %@";
 "Low %@" = "最低 %@";
-"Date" = "日期";
 "Time" = "时间";
 "Weather" = "天气";
 "High" = "最高温";

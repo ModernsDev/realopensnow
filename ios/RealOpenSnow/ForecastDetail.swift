@@ -40,6 +40,9 @@ struct ForecastDetail: View {
                             HourlyForecast(hours: hourly.hours, place: selection.place,
                                            title: historical ? "Hourly estimates" : "Hourly forecast", partial: hourly.partial)
                         }
+                        if WindRisk.at(weather.gust) != nil || hourly.hours.contains(where: { WindRisk.at($0.gust) != nil }) {
+                            WindLegend(units: store.units).padding(.horizontal, 5)
+                        }
                         overview(weather, historical: historical)
                         if store.showModelComparison && !weather.models.isEmpty {
                             modelChart(weather, past: past)
@@ -93,7 +96,7 @@ struct ForecastDetail: View {
             Divider()
             LabeledContent(point.kind.title, value: units.elevation(point.elevation))
             LabeledContent("Low / High", value: "\(units.temperature(weather.low)) / \(units.temperature(weather.high))")
-            LabeledContent("Peak gust", value: units.wind(weather.gust))
+            LabeledContent("Peak gust") { WindSpeed(kmh: weather.gust, units: units) }
             LabeledContent("Wind from", value: weather.windFrom?.title ?? "—")
             LabeledContent("Cloud cover", value: weather.cloud.map { "\(Int($0.rounded()))%" } ?? "—")
             LabeledContent("Rain", value: units.rain(weather.rain))

@@ -137,7 +137,7 @@ private struct ForecastColumn: View {
                 .foregroundStyle((snow ?? 0) > 0 ? Color.ink : .ink.opacity(0.6))
             GradeBadge(grade: grade, compact: true)
             Text(units.rain(rain, includeUnit: false))
-            Text(units.wind(gust, includeUnit: false))
+            WindSpeed(kmh: gust, units: units, compact: true)
             Text(windFrom?.title ?? "—").font(.footnote.weight(.medium))
             Text(clouds ?? "—")
         }
@@ -153,7 +153,7 @@ private struct ForecastColumn: View {
             "\(String(localized: "Snowfall")) \(units.amount(snow))",
             "\(String(localized: "Snow quality")) \(grade.title)",
             "\(String(localized: "Rain")) \(units.rain(rain))",
-            "\(String(localized: "Peak gust")) \(units.wind(gust))",
+            "\(String(localized: "Peak gust")) \(units.windDescription(gust))",
             "\(String(localized: "Wind from")) \(windFrom?.title ?? "—")",
             "\(String(localized: "Cloud cover")) \(clouds.map { $0 + "%" } ?? "—")"
         ].joined(separator: ", "))

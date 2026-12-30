@@ -33,6 +33,65 @@ struct GradeBadge: View {
     }
 }
 
+private extension WindRisk {
+    var color: Color {
+        switch self {
+        case .uncomfortable: .yellow
+        case .liftHold: Color(red: 0.80, green: 0.14, blue: 0.19)
+        }
+    }
+}
+
+struct WindSpeed: View {
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    let kmh: Double?
+    let units: Units
+    var compact = false
+
+    var body: some View {
+        let value = Text(units.wind(kmh, includeUnit: !compact))
+        if let risk = WindRisk.at(kmh) {
+            HStack(spacing: 2) {
+                if differentiate && risk == .liftHold { Image(systemName: "exclamationmark") }
+                value
+            }
+            .fontWeight(.semibold)
+            .foregroundStyle(risk == .liftHold ? Color.white : .dusk)
+            .padding(.horizontal, compact ? 5 : 7)
+            .padding(.vertical, compact ? 1 : 2)
+            .background(risk.color, in: Capsule())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(units.windDescription(kmh))
+        } else {
+            value
+        }
+    }
+}
+
+struct WindLegend: View {
+    let units: Units
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { items }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 5) { items }
+        }
+        .font(.caption)
+        .foregroundStyle(Color.ink)
+    }
+
+    private var items: some View {
+        ForEach(WindRisk.allCases, id: \.self) { risk in
+            HStack(spacing: 4) {
+                Capsule().fill(risk.color).frame(width: 14, height: 5)
+                Text(verbatim: "≥\(units.wind(risk.rawValue))").fontWeight(.semibold)
+                Text(risk.title)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 extension Date {
     func local(_ zone: TimeZone, _ template: String) -> String {
         let formatter = DateFormatter()
@@ -148,23 +207,6 @@ struct PanelHeader<Action: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct PanelMenuLabel: View {
-    @Environment(\.dynamicTypeSize) private var textSize
-    let value: String
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Text(value)
-            Image(systemName: "chevron.down").font(.caption2.bold())
-        }
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(Color.alpine)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
-        .padding(.vertical, textSize.isAccessibilitySize ? 0 : -8)
     }
 }
 

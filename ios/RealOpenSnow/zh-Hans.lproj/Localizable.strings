@@ -35,7 +35,7 @@
 "Forecasts" = "预报说明";
 "Full day" = "全天";
 "Good snow" = "好雪";
-"Gusts %@" = "阵风 %@";
+"Gusts" = "阵风";
 "Historical estimate" = "历史估算";
 "Historical estimates from past forecasts" = "历史数据根据过去的预报估算";
 "Imperial" = "英制";
@@ -76,6 +76,8 @@
 "Open Settings" = "打开设置";
 "Past 7 days" = "过去 7 天";
 "Peak gust" = "最大阵风";
+"Uncomfortable wind" = "体感不适";
+"Possible lift hold" = "缆车可能停运";
 "Period" = "时段";
 "Privacy policy" = "隐私政策";
 "Rain" = "降雨";
@@ -134,7 +136,6 @@
 "No qualifying night in the next seven" = "未来七晚暂无符合条件的预报";
 "The most snow over seven nights rated good or excellent, excluding wide, uncertain or single-model forecasts." = "比较未来七晚，只看雪质为好或极好的预报，排除模型分歧大、降雪不确定或仅有单一模型的时段，再按雪量选出最高的一晚。";
 "Partial data" = "部分数据缺失";
-"Next 10 days" = "未来 10 天";
 "Daily" = "逐日预报";
 "Advanced" = "高级功能";
 "Compare weather models" = "多模型对比";

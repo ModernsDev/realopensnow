@@ -345,7 +345,12 @@ private struct StationView: View {
                     LabeledContent("Temperature", value: "\(store.units.temperature(value)) · \(temp.observedAt.local(place.zone, "jm"))")
                 }
                 if let wind = info.fresh(info.windKmh, at: store.now), let value = wind.value {
-                    LabeledContent("Wind", value: "\(store.units.wind(value)) · \(wind.observedAt.local(place.zone, "jm"))")
+                    LabeledContent("Wind") {
+                        HStack(spacing: 4) {
+                            WindSpeed(kmh: value, units: store.units)
+                            Text(verbatim: "· \(wind.observedAt.local(place.zone, "jm"))")
+                        }
+                    }
                 }
             } else if store.stationFailures[place.id] == nil {
                 ProgressView()

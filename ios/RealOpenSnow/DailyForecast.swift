@@ -9,47 +9,33 @@ struct ForecastSelection: Identifiable {
 }
 
 private enum ForecastRange: CaseIterable {
-    case week, tenDays, extended, history
+    case history, upcoming
 
     var title: String {
         switch self {
-        case .week: String(localized: "Next 7 days")
-        case .tenDays: String(localized: "Next 10 days")
-        case .extended: String(localized: "Next 15 days")
         case .history: String(localized: "Past 7 days")
+        case .upcoming: String(localized: "Next 15 days")
         }
     }
 }
 
 struct DailyForecast: View {
     @Environment(SnowStore.self) private var store
-    @State private var range = ForecastRange.tenDays
+    @State private var range = ForecastRange.upcoming
     let place: Place
     let forecast: Forecast
     let select: (ForecastSelection) -> Void
 
-    private var days: [SnowDay] {
-        switch range {
-        case .week: Array(forecast.days.prefix(7))
-        case .tenDays: Array(forecast.days.prefix(10))
-        case .extended: forecast.days
-        case .history: forecast.past
-        }
-    }
-
     var body: some View {
-        let days = days
+        let days = range == .history ? forecast.past : forecast.days
         VStack(alignment: .leading, spacing: 4) {
             PanelHeader(title: "Daily") {
-                Menu {
-                    Picker("Forecast range", selection: $range) {
-                        ForEach(ForecastRange.allCases, id: \.self) { range in
-                            Text(range.title).tag(range)
-                        }
+                Picker("Forecast range", selection: $range) {
+                    ForEach(ForecastRange.allCases, id: \.self) { range in
+                        Text(range.title).tag(range)
                     }
-                } label: {
-                    PanelMenuLabel(value: range.title)
                 }
+                .pickerStyle(.segmented)
                 .accessibilityIdentifier("forecast-range")
             }
             if days.isEmpty {
@@ -185,29 +171,32 @@ private struct DailyMetrics: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
-                metric("Weather", icon: "cloud.sun") { weather in
-                    HStack(spacing: 6) {
-                        WeatherSymbol(weather: weather).accessibilityHidden(true)
-                        Text(weather.condition().title)
+                group(preview.weather.condition().rawValue) {
+                    metric("Weather") { weather in
+                        Label { Text(weather.condition().title) } icon: {
+                            WeatherSymbol(weather: weather).accessibilityHidden(true)
+                        }
+                    }
+                    metric("Cloud cover") { weather in
+                        Text(weather.cloud.map { "\(Int($0.rounded()))%" } ?? "—")
                     }
                 }
                 Divider()
-                metric("High", icon: "thermometer.sun") { Text(units.temperature($0.high, includeUnit: true)) }
+                group("thermometer.medium") {
+                    metric("High") { Text(units.temperature($0.high, includeUnit: true)) }
+                    metric("Low") { Text(units.temperature($0.low, includeUnit: true)) }
+                }
                 Divider()
-                metric("Low", icon: "thermometer.snowflake") { Text(units.temperature($0.low, includeUnit: true)) }
+                group("snowflake") {
+                    let compact = textSize > .large && !textSize.isAccessibilitySize
+                    metric("Snowfall") { Text(units.amount($0.snow)) }
+                    metric(compact ? "Quality" : "Snow quality") { GradeBadge(grade: $0.grade, compact: compact) }
+                    metric("Rain") { Text(units.rain($0.rain)) }
+                }
                 Divider()
-                metric("Snowfall", icon: "snowflake") { Text(units.amount($0.snow)) }
-                Divider()
-                metric("Snow quality", icon: "sparkles") { GradeBadge(grade: $0.grade) }
-                Divider()
-                metric("Rain", icon: "cloud.rain") { Text(units.rain($0.rain)) }
-                Divider()
-                metric("Peak gust", icon: "wind") { Text(units.wind($0.gust)) }
-                Divider()
-                metric("Wind from", icon: "location.north") { Text($0.windFrom?.title ?? "—") }
-                Divider()
-                metric("Cloud cover", icon: "cloud") { weather in
-                    Text(weather.cloud.map { "\(Int($0.rounded()))%" } ?? "—")
+                group("wind") {
+                    metric("Peak gust", showWindLegend: true) { WindSpeed(kmh: $0.gust, units: units) }
+                    metric("Wind from") { Text($0.windFrom?.title ?? "—") }
                 }
             }
             .padding(.horizontal, 10)
@@ -215,21 +204,42 @@ private struct DailyMetrics: View {
         }
     }
 
-    private func metric<Value: View>(_ title: LocalizedStringKey, icon: String,
+    private func group<Content: View>(_ icon: String, @ViewBuilder content: () -> Content) -> some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        return HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.title2)
+                .foregroundStyle(Color.alpine)
+                .frame(width: iconWidth)
+                .accessibilityHidden(true)
+            layout { content() }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func metric<Value: View>(_ title: LocalizedStringKey, showWindLegend: Bool = false,
                                      @ViewBuilder value: @escaping (Conditions) -> Value) -> some View {
         NavigationLink {
             List {
                 Section {
                     ForEach(days) { day in
                         Button { select(day) } label: {
-                            row(day.weather, value: value) { Text(day.label("MMMEd")) }
+                            row(day, value: value)
                         }
                         .buttonStyle(.plain)
                         .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                         .accessibilityHint("View hourly forecast and details")
                     }
                 } header: {
-                    Text(range.title)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(range.title)
+                        if showWindLegend {
+                            WindLegend(units: units).textCase(nil)
+                        }
+                    }
                 } footer: {
                     VStack(alignment: .leading, spacing: 3) {
                         if range == .history { Text("Historical estimates from past forecasts") }
@@ -241,22 +251,26 @@ private struct DailyMetrics: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
         } label: {
-            row(preview.weather, value: value) {
-                Image(systemName: icon).foregroundStyle(Color.alpine).frame(width: iconWidth)
-                Text(title)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline).underline().foregroundStyle(Color.ink.opacity(0.72))
+                value(preview.weather).labelStyle(.titleOnly).fontWeight(.bold).monospacedDigit()
             }
+            .foregroundStyle(Color.ink)
+            .lineLimit(textSize.isAccessibilitySize ? nil : 1)
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, minHeight: 46, alignment: .topLeading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
-    private func row<Value: View, Label: View>(_ weather: Conditions, value: (Conditions) -> Value,
-                                               @ViewBuilder label: () -> Label) -> some View {
+    private func row<Value: View>(_ day: SnowDay, value: (Conditions) -> Value) -> some View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 10))
         return HStack(spacing: 10) {
             layout {
-                HStack(spacing: 10) { label() }
+                Text(day.label("MMMEd"))
                 if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
-                value(weather).fontWeight(.semibold).monospacedDigit()
+                value(day.weather).fontWeight(.semibold).monospacedDigit()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)

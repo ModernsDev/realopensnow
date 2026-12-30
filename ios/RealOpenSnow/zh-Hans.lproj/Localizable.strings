@@ -1,4 +1,3 @@
-"15 days" = "15 天";
 "24 h depth gain" = "24 小时积雪增量";
 "24 h new snow" = "24 小时新雪";
 "3 days" = "3 天";
@@ -60,6 +59,7 @@
 "Nearby station" = "附近测站";
 "Nearby station readings can differ from the selected elevation. Snow depth gain measures the change in snowpack, not snowfall." = "附近测站的海拔可能与选定的预报海拔不同。积雪增量是雪层厚度的变化，和实际降雪量有区别。";
 "Next 15 days" = "未来 15 天";
+"Next 3 days" = "未来 3 天";
 "Next 7 days" = "未来 7 天";
 "Night" = "夜间";
 "No complete overnight forecast" = "夜间预报数据不完整";

@@ -1,20 +1,22 @@
 import SwiftUI
 
 private enum ComparePeriod: CaseIterable {
-    case today, tonight, three, seven, fifteen
+    case history, today, tonight, three, seven, fifteen
 
     var title: String {
         switch self {
+        case .history: String(localized: "Past 7 days")
         case .today: String(localized: "Today")
         case .tonight: String(localized: "Tonight")
-        case .three: String(localized: "3 days")
-        case .seven: String(localized: "7 days")
-        case .fifteen: String(localized: "15 days")
+        case .three: String(localized: "Next 3 days")
+        case .seven: String(localized: "Next 7 days")
+        case .fifteen: String(localized: "Next 15 days")
         }
     }
 
     func days(in forecast: Forecast) -> [SnowDay] {
         switch self {
+        case .history: forecast.past
         case .today, .tonight: []
         case .three: Array(forecast.days.prefix(3))
         case .seven: Array(forecast.days.prefix(7))
@@ -26,6 +28,7 @@ private enum ComparePeriod: CaseIterable {
         guard let forecast else { return nil }
         if self == .today { return forecast.days.first?.weather.snow }
         if self == .tonight { return forecast.nights(from: now).first?.weather.snow }
+        if self == .history && forecast.past.count != 7 { return nil }
         return days(in: forecast).snowfall
     }
 }
@@ -108,12 +111,27 @@ struct FavoritesScreen: View {
                         .accessibilityIdentifier("sort")
                     }
                     .padding(.bottom, -10)
-                    Picker("Snowfall period", selection: $period) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
                         ForEach(ComparePeriod.allCases, id: \.self) { range in
-                            Text(range.title).tag(range)
+                            Button { period = range } label: {
+                                Text(range.title)
+                                    .font(.subheadline.weight(.medium))
+                                    .frame(maxWidth: .infinity, minHeight: 36)
+                                    .background(period == range ? Color.alpine : Color.paper, in: Capsule())
+                                    .foregroundStyle(period == range ? Color(uiColor: .systemBackground) : Color.ink)
+                            }
+                            .accessibilityAddTraits(period == range ? .isSelected : [])
                         }
                     }
-                    .pickerStyle(.segmented)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Snowfall period")
+                    if period == .history {
+                        Text("Historical estimates from past forecasts")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 5)
+                    }
                 }
             }
             .buttonStyle(.borderless)

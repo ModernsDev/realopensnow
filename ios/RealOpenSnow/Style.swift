@@ -18,16 +18,18 @@ extension Color {
     static let sun = Color(red: 1, green: 0.75, blue: 0.38)
 }
 
-extension Grade {
-    var color: Color {
-        switch self {
-        case .unknown, .none: .secondary
-        case .light: Color(red: 0.33, green: 0.66, blue: 0.97)
-        case .good: Color(red: 0.12, green: 0.48, blue: 0.9)
-        case .excellent: .alpine
-        case .wet: Color(red: 0.57, green: 0.38, blue: 0.79)
-        case .rain: Color(red: 0.9, green: 0.47, blue: 0.13)
-        }
+struct GradeBadge: View {
+    let grade: Grade
+    var compact = false
+
+    var body: some View {
+        Text(compact ? grade.shortTitle : grade.title)
+            .font(compact ? .caption.weight(.semibold) : .footnote.weight(.semibold))
+            .foregroundStyle(grade.colors.text)
+            .padding(.horizontal, compact ? 3 : 8)
+            .padding(.vertical, compact ? 1 : 3)
+            .background(grade.colors.fill, in: Capsule())
+            .accessibilityLabel(grade.title)
     }
 }
 

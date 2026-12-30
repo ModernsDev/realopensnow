@@ -3,7 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import { elevationLabel, type QueryPoint, type Resort } from './catalog'
 import { temp, wind, type Units } from './units'
 import { ascending, cell, sortRows, summarize, type Cell, type Metric, type SortKey } from './compareForecasts'
-import { gradeColors, snowGrades } from './snowQuality'
+import { gradeColors, gradeOrder, gradeStyle, snowGrades } from './snowQuality'
 import { ResortSearch } from './ResortSearch'
 import { models, snow, weighted, weightLabel, type ForecastPayload, type Weights } from './weather'
 
@@ -12,7 +12,7 @@ export type CompareRow = { resort: Resort; point: QueryPoint; data?: ForecastPay
 
 const metrics: Record<Metric, { name: string; hint: string }> = {
   snow: { name: t('降雪', 'Snowfall'), hint: t('每日降雪量，合计列为窗口内总量。', 'Daily snowfall; the total column sums the window.') },
-  powder: { name: t('早晨粉雪', 'Powder mornings'), hint: t('前一晚 18:00 至当天 06:00 的降雪，按各雪场当地时间；颜色越深雪越多。', 'Snow from 6 pm to 6 am before each morning, local time; darker means more.') },
+  powder: { name: t('早晨粉雪', 'Powder mornings'), hint: t('前一晚 18:00 至当天 06:00 的降雪，按各雪场当地时间。底色越深雪越多，色条表示雪质。', 'Snow from 6 pm to 6 am before each morning, local time. Darker cells mean more snow. The strip shows snow quality.') },
   quality: { name: t('雪质 / 雨', 'Quality / rain'), hint: t('按雪质着色，橙色是雨、紫色是湿雪；合计列为评分（极好 3、好 2、少量 1、湿雪 −1、雨 −2）。看山脚是否下雨就用这个。', 'Coloured by snow quality: orange is rain, purple is wet snow. The total is a score (excellent 3, good 2, light 1, wet −1, rain −2). Use it with Base to spot rain at the bottom.') },
   temp: { name: t('最高温', 'High temp'), hint: t('每日最高气温，蓝色低于 0°、红色高于 0°；合计列为均值，默认最冷排前。', 'Daily high; blue below freezing, red above. The total is the mean, coldest first.') },
   wind: { name: t('阵风', 'Gusts'), hint: t('每日最大阵风，合计列为窗口内最大值，默认最平静排前；60 km/h 以上缆车常停。', 'Daily max gust; the total is the window maximum, calmest first. Lifts often hold above 60 km/h.') },
@@ -30,16 +30,19 @@ const weekday = new Intl.DateTimeFormat(en ? 'en-US' : 'zh-CN', { weekday: 'shor
 const mix = (color: string, share: number) => ({ background: `color-mix(in oklab, ${color} ${Math.round(share * 100)}%, #fff)`, color: share > .55 ? '#fff' : undefined })
 
 function paint(metric: Metric, c: Cell): CSSProperties | undefined {
-  if (c.value === null && !c.grade) return undefined
-  if (metric === 'quality') return c.grade === 'none' || c.grade === 'unknown' ? undefined : { background: gradeColors[c.grade!], color: c.grade === 'light' ? undefined : '#fff' }
-  const v = c.value!
+  if (metric === 'quality') return c.grade && gradeStyle(c.grade)
+  const v = c.value
+  if (v === null) return undefined
   if (metric === 'snow' || metric === 'powder') return v < .1 ? undefined : mix('#0e4591', Math.min(1, Math.sqrt(v / 30)))
   if (metric === 'temp') return mix(v < 0 ? '#1559b7' : '#c4502a', Math.min(.85, Math.abs(v) / 12))
   return mix('#5b3f8c', Math.min(1, v / 80))
 }
 
 function label(metric: Metric, c: Cell, units: Units) {
-  if (c.value === null) return c.grade === 'rain' ? t('雨', 'R') : ''
+  if (c.value === null) {
+    if (c.grade === 'rain') return t('雨', 'R')
+    return c.grade === 'unknown' ? '—' : ''
+  }
   if (metric === 'temp') return String(Math.round(Number(temp(c.value, units))))
   if (metric === 'wind') return String(Math.round(Number(wind(c.value, units))))
   if (c.value < .1) return metric === 'quality' && c.grade === 'rain' ? t('雨', 'R') : ''
@@ -132,11 +135,14 @@ export function Comparison({ rows, all, favorites, limit, band, setBand, onAdd, 
           {error ? <td colSpan={offsets.length + 1} className="error">{error}</td>
             : loading || !cells.length ? <td colSpan={offsets.length + 1} className="muted">{t('正在获取预报…', 'Loading forecast…')}</td>
             : <><td className="heat-summary">{summaryLabel(metric, summary, units)}</td>
-              {cells.map((c, i) => <td key={offsets[i]} className={offsets[i] === 0 ? 'today' : undefined} style={paint(metric, c)} title={`${resort.name} · ${describe(metric, c, units)}`}>{label(metric, c, units)}</td>)}</>}
+              {cells.map((c, i) => <td key={offsets[i]} className={offsets[i] === 0 ? 'today' : undefined} style={paint(metric, c)} title={`${resort.name} · ${describe(metric, c, units)}`}>
+                {label(metric, c, units)}
+                {metric === 'powder' && c.grade && <i className="quality-strip" style={{ backgroundColor: gradeColors[c.grade] }} />}
+              </td>)}</>}
         </tr>)}</tbody>
       </table>
     </div> : <p className="empty">{t('对比清单为空。用上方搜索添加雪场，或一键加入我的雪场。', 'The comparison list is empty. Add resorts with the search above, or add your resorts in one click.')}</p>}
-    {metric === 'quality' && <p className="heat-legend">{(['light', 'good', 'excellent', 'wet', 'rain'] as const).map(g => <span key={g}><i style={{ background: gradeColors[g] }} />{snowGrades[g].name}</span>)}</p>}
+    {(metric === 'quality' || metric === 'powder') && <p className="heat-legend">{gradeOrder.map(g => <span key={g}><i style={{ background: gradeColors[g] }} />{snowGrades[g].name}</span>)}</p>}
     {model === weighted.id && <p className="muted">{t('加权综合', 'Weighted blend')} = {weightLabel(weights)} · <a href="#settings">{t('修改权重', 'Edit weights')}</a></p>}
   </section>
 }

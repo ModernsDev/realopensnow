@@ -78,7 +78,7 @@
 "Period" = "时段";
 "Privacy policy" = "隐私政策";
 "Rain" = "降雨";
-"RealOpenSnow sends these coordinates to its weather service to look up elevation, time zone and forecast." = "RealOpenSnow 会将这些坐标发送至天气服务，查询海拔、时区和预报。";
+"Powderly sends these coordinates to its weather service to look up elevation, time zone and forecast." = "Powderly 会将这些坐标发送至天气服务，查询海拔、时区和预报。";
 "Remove from favorites" = "取消收藏";
 "Resort" = "雪场";
 "Retry" = "重试";

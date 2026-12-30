@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import RealOpenSnow
+@testable import Powderly
 
 @Test func catalogAndLocationSearch() async throws {
     let engine = WeatherEngine.shared

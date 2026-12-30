@@ -53,7 +53,7 @@ struct SnowTabs: View {
                 try? await Task.sleep(for: .seconds(60))
             }
         }
-        .alert("RealOpenSnow", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
+        .alert("Powderly", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(store.message ?? "") }
     }

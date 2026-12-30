@@ -28,7 +28,9 @@ npm run build
 npm run build:site && npx wrangler d1 migrations apply DB --local && npx wrangler dev --local-upstream localhost:8788 --port 8788
 ```
 
-## iPhone App
+## Powderly iPhone App
+
+iPhone 应用为 Powderly（`dev.moderns.powderly`），在 TestFlight 的「Powderly 内部测试」组分发。Xcode 工程和 Scheme 沿用 RealOpenSnow 名称。
 
 在仓库根目录用 Node.js 24 运行 `npm ci`，再用 Xcode 26 或更高版本打开 [RealOpenSnow](ios/RealOpenSnow.xcodeproj)，选中同名 Scheme 和 iOS 18 以上的 iPhone 模拟器运行。真机需在 Signing 中选择自己的开发团队。
 

@@ -3,7 +3,7 @@
   <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
     <BuildActionEntries>
       <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
-        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C11100000000000000000002" BuildableName="RealOpenSnow.app" BlueprintName="RealOpenSnow" ReferencedContainer="container:RealOpenSnow.xcodeproj"/>
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C11100000000000000000002" BuildableName="Powderly.app" BlueprintName="RealOpenSnow" ReferencedContainer="container:RealOpenSnow.xcodeproj"/>
       </BuildActionEntry>
     </BuildActionEntries>
   </BuildAction>
@@ -16,12 +16,12 @@
   </TestAction>
   <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" allowLocationSimulation="YES">
     <BuildableProductRunnable runnableDebuggingMode="0">
-      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C11100000000000000000002" BuildableName="RealOpenSnow.app" BlueprintName="RealOpenSnow" ReferencedContainer="container:RealOpenSnow.xcodeproj"/>
+      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C11100000000000000000002" BuildableName="Powderly.app" BlueprintName="RealOpenSnow" ReferencedContainer="container:RealOpenSnow.xcodeproj"/>
     </BuildableProductRunnable>
   </LaunchAction>
   <ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES">
     <BuildableProductRunnable runnableDebuggingMode="0">
-      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C11100000000000000000002" BuildableName="RealOpenSnow.app" BlueprintName="RealOpenSnow" ReferencedContainer="container:RealOpenSnow.xcodeproj"/>
+      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C11100000000000000000002" BuildableName="Powderly.app" BlueprintName="RealOpenSnow" ReferencedContainer="container:RealOpenSnow.xcodeproj"/>
     </BuildableProductRunnable>
   </ProfileAction>
   <AnalyzeAction buildConfiguration="Debug"/>

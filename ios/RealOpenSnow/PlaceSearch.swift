@@ -176,7 +176,7 @@ private struct PinEditor: View {
                     TextField("Location name", text: $name)
                     LabeledContent("Coordinates", value: item.coordinates.label)
                 } footer: {
-                    Text("RealOpenSnow sends these coordinates to its weather service to look up elevation, time zone and forecast.")
+                    Text("Powderly sends these coordinates to its weather service to look up elevation, time zone and forecast.")
                 }
                 if let failure { Text(failure).foregroundStyle(.red) }
                 if resolving { ProgressView() }

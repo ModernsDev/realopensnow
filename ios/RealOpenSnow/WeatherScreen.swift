@@ -18,8 +18,7 @@ struct WeatherScreen: View {
 
     var body: some View {
         let forecast = store.forecast(current)
-        let hours = forecast?.nextHours(from: store.now) ?? []
-        let hour = hours.first { $0.isCurrent(at: store.now) }
+        let hour = forecast?.hours.first { $0.isCurrent(at: store.now) }
         let station = store.stations[current.id]
         let observation = station?.fresh(station?.tempC, at: store.now)
         ScrollView {
@@ -32,9 +31,6 @@ struct WeatherScreen: View {
                     RetryMessage(error: message) { await refresh() }
                 }
                 if let forecast {
-                    if !hours.isEmpty {
-                        HourlyForecast(hours: hours, place: current)
-                    }
                     DailyForecast(place: current, forecast: forecast) { detail = $0 }
                     SnowSummary(place: current, forecast: forecast) { detail = $0 }
                 }

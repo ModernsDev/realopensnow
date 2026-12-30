@@ -319,7 +319,12 @@ private struct FavoriteRow: View {
                             Text("\(store.units.temperature(weather.low)) / \(store.units.temperature(weather.high))")
                         }
                         .font(.subheadline.bold())
-                        Text("Gusts \(store.units.wind(weather.gust))").font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 4) {
+                            Text("Gusts")
+                            WindSpeed(kmh: weather.gust, units: store.units)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
                 } else if let forecast, period == .tonight,
                           let night = forecast.nights(from: store.now).first {

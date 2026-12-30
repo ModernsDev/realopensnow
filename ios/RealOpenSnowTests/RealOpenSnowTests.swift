@@ -194,6 +194,18 @@ import Testing
     #expect(night.hours.map(\.start) == forecast.hours[355...366].map(\.start))
 }
 
+@Test func windRiskUsesUnroundedKilometersPerHour() {
+    #expect(WindRisk.at(nil) == nil)
+    #expect(WindRisk.at(39.9) == nil)
+    #expect(WindRisk.at(40) == .uncomfortable)
+    #expect(WindRisk.at(64.9) == .uncomfortable)
+    #expect(WindRisk.at(65) == .liftHold)
+    #expect(Units.metric.windDescription(nil) == "—")
+    #expect(Units.metric.wind(39.99, includeUnit: false) == "<40")
+    #expect(Units.imperial.wind(64) == "\(39.8.formatted()) mph")
+    #expect(Units.imperial.windDescription(65) == "\(40.4.formatted()) mph, \(WindRisk.liftHold.title)")
+}
+
 @Test func stationReadingsExpireAndUseSelectedUnits() async throws {
     let data = Data(#"[{"station":"ALT","observations":[{"time":"2026-12-09T09:00:00Z","tempC":-5,"windKmh":16.1}]}]"#.utf8)
     let now = try Date("2026-12-09T09:30:00Z", strategy: .iso8601)

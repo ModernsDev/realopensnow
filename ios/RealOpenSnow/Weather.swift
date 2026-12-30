@@ -115,6 +115,22 @@ enum Grade: String, Decodable {
     }
 }
 
+enum WindRisk: Double, CaseIterable {
+    case uncomfortable = 40, liftHold = 65
+
+    static func at(_ kmh: Double?) -> Self? {
+        guard let kmh else { return nil }
+        return allCases.last { kmh >= $0.rawValue }
+    }
+
+    var title: String {
+        switch self {
+        case .uncomfortable: String(localized: "Uncomfortable wind")
+        case .liftHold: String(localized: "Possible lift hold")
+        }
+    }
+}
+
 enum WindDirection: String, Decodable {
     case N, NNE, NE, ENE, E, ESE, SE, SSE, S, SSW, SW, WSW, W, WNW, NW, NNW
 
@@ -383,9 +399,23 @@ enum Units: String, Codable, CaseIterable {
 
     func wind(_ kmh: Double?, includeUnit: Bool = true) -> String {
         guard let kmh else { return "—" }
-        let n = self == .metric ? kmh : kmh / 1.609344
-        let value = String(Int(n.rounded()))
+        let factor = self == .metric ? 1.0 : 1.609344
+        let speed = kmh / factor
+        let rounded = speed.rounded()
+        var value = String(Int(rounded))
+        if let threshold = WindRisk.allCases.first(where: { ($0.rawValue / factor).rounded() == rounded }) {
+            let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
+            value = speed.formatted(format)
+            if kmh < threshold.rawValue && value == (threshold.rawValue / factor).formatted(format) {
+                value = "<" + value
+            }
+        }
         return includeUnit ? "\(value) \(windUnit)" : value
+    }
+
+    func windDescription(_ kmh: Double?) -> String {
+        guard let risk = WindRisk.at(kmh) else { return wind(kmh) }
+        return "\(wind(kmh)), \(risk.title)"
     }
 
     func rain(_ mm: Double?, includeUnit: Bool = true) -> String {

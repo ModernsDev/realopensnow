@@ -14,7 +14,6 @@
   --muted: #526a7b;
   --blue: #1559b7;
   --blue-dark: #0e4591;
-  --gold: #b87a00;
   --danger: #a93226;
   --radius: 10px;
   font-family: Barlow, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
@@ -24,7 +23,7 @@
   line-height: 1.5;
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+body { margin: 0; }
 button, input, select { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
 button, select, input:not([type="checkbox"]) { min-height: 38px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 7px; padding: 6px 12px; }
 input[type="checkbox"] { accent-color: var(--blue); width: 16px; height: 16px; margin: 0; }

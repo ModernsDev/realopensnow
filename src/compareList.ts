@@ -7,14 +7,16 @@ type StorageAccess = () => Pick<Storage, 'getItem' | 'setItem'>
 export const validCompare = (ids: unknown, validIds: Set<string>): ids is string[] =>
   Array.isArray(ids) && ids.length <= compareLimit && new Set(ids).size === ids.length && ids.every(id => typeof id === 'string' && validIds.has(id))
 
-export function readCompare(storage: StorageAccess, validIds: Set<string>, seed: string[]): string[] {
+export function readCompare(storage: StorageAccess, validIds: Set<string>, defaults: string[]): { ids: string[]; error: string | null } {
   try {
-    const raw = storage().getItem(compareKey)
-    if (raw === null) return seed.slice(0, compareLimit)
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? [...new Set(parsed)].filter((id): id is string => typeof id === 'string' && validIds.has(id)).slice(0, compareLimit) : []
+    const store = storage()
+    const raw = store.getItem(compareKey) ?? store.getItem('snow-favorites')
+    const parsed: unknown = raw === null ? defaults : JSON.parse(raw)
+    if (!Array.isArray(parsed)) throw new Error('invalid comparison list')
+    const ids = [...new Set(parsed)].filter((id): id is string => typeof id === 'string' && validIds.has(id)).slice(0, compareLimit)
+    return { ids, error: null }
   } catch {
-    return seed.slice(0, compareLimit)
+    return { ids: [], error: t('无法读取本机对比清单，请检查浏览器存储。', 'Could not read the comparison list. Check your browser storage.') }
   }
 }
 

@@ -4,6 +4,7 @@ struct HourlyForecast: View {
     @Environment(SnowStore.self) private var store
     @State private var leadingHour: Date?
     let hours: [Hour]
+    let part: Period.Part?
     let place: Place
     let title: LocalizedStringKey
     let partial: Bool
@@ -20,7 +21,7 @@ struct HourlyForecast: View {
                 ForEach(hours) { hour in
                     let now = hour.isCurrent(at: store.now)
                     ForecastColumn(time: now ? String(localized: "Now") : timeLabel(hour.start),
-                                   condition: hour.condition(in: zone), temperature: store.units.temperature(hour.temperature),
+                                   condition: hour.condition(in: zone, part: part), temperature: store.units.temperature(hour.temperature),
                                    snow: hour.snow, grade: hour.grade, rain: hour.rain,
                                    gust: hour.gust, windFrom: hour.windFrom, cloud: hour.cloud, highlighted: now)
                 }
@@ -39,7 +40,7 @@ struct HourlyForecast: View {
         let zone = place.zone
         let repeated = zone.secondsFromGMT(for: date.addingTimeInterval(-3600)) >
             zone.secondsFromGMT(for: date.addingTimeInterval(3600))
-        let time = zone.secondsFromGMT(for: date).isMultiple(of: 3600) ? "j" : "jm"
+        let time = Calendar.current.dateComponents(in: zone, from: date).minute == 0 ? "j" : "jm"
         if repeated, let abbreviation = zone.abbreviation(for: date) {
             return "\(date.local(zone, time)) \(abbreviation)"
         }

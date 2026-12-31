@@ -70,6 +70,7 @@
 			inputPaths = (
 				"$(SRCROOT)/build-engine.mjs",
 				"$(SRCROOT)/engine.ts",
+				"$(SRCROOT)/liftHours.ts",
 				"$(SRCROOT)/../package.json",
 				"$(SRCROOT)/../package-lock.json",
 				"$(SRCROOT)/../src/catalog.ts",

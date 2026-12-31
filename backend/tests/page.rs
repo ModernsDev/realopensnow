@@ -424,6 +424,10 @@ fn wind_uses_the_hour_start_and_wet_snow_the_hour_end() {
     raw["hourly_units"][direction] = "rad".into();
     let full = hourly_intervals(&raw, start, HourlyRange::Full).unwrap();
     assert!(full["fields"].get(v).is_none());
+    assert_json(
+        &full["fields"]["freezing_level_height_min_gfs_seamless"][0],
+        &json!(1800),
+    );
 }
 
 #[test]

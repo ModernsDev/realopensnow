@@ -234,12 +234,21 @@ struct Period: Identifiable, Decodable {
     let start: Date
     let end: Date
     let weather: Conditions
+    let source: URL?
+    let edges: [Hour]?
     var id: Date { start }
-    enum Part: String, Decodable { case day, night }
+
+    enum Part: String, Decodable, CaseIterable {
+        case day, night
+
+        var title: String { self == .day ? String(localized: "Day") : String(localized: "Night") }
+        var icon: String { self == .day ? "sun.max.fill" : "moon.fill" }
+    }
 }
 
 struct Hour: Identifiable, Decodable {
     let start: Date
+    let end: Date
     let temperature: Double?
     let snow: Double?
     let grade: Grade
@@ -254,13 +263,14 @@ struct Hour: Identifiable, Decodable {
     }
 
     func isCurrent(at date: Date) -> Bool {
-        start <= date && date < start.addingTimeInterval(3600)
+        start <= date && date < end
     }
 
-    func condition(in zone: TimeZone) -> WeatherCondition {
+    func condition(in zone: TimeZone, part: Period.Part? = nil) -> WeatherCondition {
         if (snow ?? 0) > 0 && (rain ?? 0) > 0 { return .sleet }
         if (snow ?? 0) > 0 { return .snow }
         if (rain ?? 0) > 0 { return .rain }
+        if let part { return .sky(cloud, night: part == .night) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let night = !(6..<18).contains(calendar.component(.hour, from: start))
@@ -296,9 +306,11 @@ struct Forecast: Decodable {
 
     func hourly(on date: String, part: Period.Part?) -> (hours: [Hour], partial: Bool) {
         let range: Range<Date>
+        var edges: [Hour]?
         if let part {
             guard let period = period(date, part) else { return ([], false) }
             range = period.start..<period.end
+            edges = period.edges
         } else {
             guard let zone = TimeZone(identifier: timezone),
                   let start = try? Date.ISO8601FormatStyle(timeZone: zone).year().month().day().parse(date)
@@ -307,6 +319,13 @@ struct Forecast: Decodable {
             calendar.timeZone = zone
             guard let day = calendar.dateInterval(of: .day, for: start) else { return ([], false) }
             range = day.start..<day.end
+        }
+        if let edges {
+            let full = hours.filter { $0.start >= range.lowerBound && $0.end <= range.upperBound }
+            let selected = (full + edges).sorted { $0.start < $1.start }
+            guard selected.contains(where: \.hasData) else { return ([], false) }
+            let duration = selected.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
+            return (selected, duration < range.upperBound.timeIntervalSince(range.lowerBound) || selected.contains { !$0.hasData })
         }
         let selected = hours.filter { range.contains($0.start) }
         guard selected.contains(where: \.hasData) else { return ([], false) }
@@ -336,6 +355,11 @@ struct Forecast: Decodable {
 
     func period(_ date: String, _ part: Period.Part) -> Period? {
         periods.first { $0.date == date && $0.part == part }
+    }
+
+    func snowWindow(_ date: String, in zone: TimeZone) -> String {
+        guard let day = period(date, .day), let night = period(date, .night) else { return "—" }
+        return String(localized: "\(day.start.local(zone, "jm")) to next day \(night.end.local(zone, "jm"))")
     }
 
     func day(_ date: String) -> SnowDay? {

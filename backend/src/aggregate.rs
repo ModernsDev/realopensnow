@@ -200,18 +200,19 @@ pub fn hourly_intervals(data: &Value, now_ms: i64, range: HourlyRange) -> Result
     let groups = [0, 1].map(|shift| (from..until).map(|i| vec![i + shift]).collect());
     let mut fields = aggregate_fields(&raw, &groups);
     fields.as_object_mut().unwrap().retain(|key, values| {
-        [
-            "temperature_2m_min_",
-            "snowfall_sum_",
-            "wet_snowfall_sum_",
-            "rain_sum_",
-            "wind_gusts_10m_max_",
-            "wind_u_10m_mean_",
-            "wind_v_10m_mean_",
-            "cloud_cover_mean_",
-        ]
-        .iter()
-        .any(|prefix| key.starts_with(prefix))
+        (matches!(range, HourlyRange::Full) && key.starts_with("freezing_level_height_min_")
+            || [
+                "temperature_2m_min_",
+                "snowfall_sum_",
+                "wet_snowfall_sum_",
+                "rain_sum_",
+                "wind_gusts_10m_max_",
+                "wind_u_10m_mean_",
+                "wind_v_10m_mean_",
+                "cloud_cover_mean_",
+            ]
+            .iter()
+            .any(|prefix| key.starts_with(prefix)))
             && values.as_array().unwrap().iter().any(|v| !v.is_null())
     });
     let times: Vec<_> = raw.times[from..until].iter().map(|t| t * 1000).collect();

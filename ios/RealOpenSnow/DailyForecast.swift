@@ -41,7 +41,7 @@ struct DailyForecast: View {
             if chartDays.isEmpty {
                 Text("No data for this period").foregroundStyle(.secondary).paperCard(padding: 12)
             } else {
-                SnowfallChart(days: chartDays, today: forecast.days.first?.date, units: store.units, select: open)
+                SnowfallChart(days: chartDays, forecast: forecast, units: store.units) { open($0, part: nil) }
                     .id(range)
                 if range == .history {
                     Text("Historical estimates from past forecasts")
@@ -50,27 +50,28 @@ struct DailyForecast: View {
             }
         }
         if let today = forecast.days.first {
-            DailyMetrics(days: forecast.days, today: today.weather, units: store.units, select: open)
+            DailyMetrics(forecast: forecast, zone: place.zone, today: today.weather, units: store.units, select: open)
         }
     }
 
-    private func open(_ day: SnowDay) {
-        select(ForecastSelection(place: place, forecast: forecast, date: day.date))
+    private func open(_ day: SnowDay, part: Period.Part?) {
+        select(ForecastSelection(place: place, forecast: forecast, date: day.date, part: part))
     }
 }
 
 private struct SnowfallChart: View {
-    @ScaledMetric(relativeTo: .subheadline) private var columnWidth: CGFloat = 48
+    @ScaledMetric(relativeTo: .subheadline) private var columnWidth: CGFloat = 88
     @ScaledMetric(relativeTo: .caption) private var legendWidth: CGFloat = 76
     @Environment(\.accessibilityDifferentiateWithoutColor) private var showGradeNames
     let days: [SnowDay]
-    let today: String?
+    let forecast: Forecast
     let units: Units
     let select: (SnowDay) -> Void
 
     var body: some View {
-        let maximum = days.compactMap(\.weather.snow).max() ?? 0
-        let width = max(44, columnWidth)
+        let periods = days.flatMap { day in Period.Part.allCases.compactMap { forecast.period(day.date, $0) } }
+        let maximum = periods.compactMap(\.weather.snow).max() ?? 0
+        let width = max(88, columnWidth)
         let count = CGFloat(days.count)
         VStack(spacing: 8) {
             HStack {
@@ -85,29 +86,44 @@ private struct SnowfallChart: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
                     ForEach(days) { day in
-                        let current = day.date == today
+                        let current = day.date == forecast.days.first?.date
                         Button { select(day) } label: {
-                            VStack(spacing: 2) {
-                                bar(day.weather, maximum: maximum)
-                                Text(current ? String(localized: "Today") : day.label("EEE"))
-                                    .font(.footnote.weight(current ? .bold : .medium))
-                                    .foregroundStyle(current ? Color.alpine : .ink)
-                                Text(day.label("Md")).font(.caption).foregroundStyle(.secondary)
-                                if showGradeNames { GradeBadge(grade: day.weather.grade, compact: true) }
+                            VStack(spacing: 0) {
+                                HStack(spacing: 0) {
+                                    ForEach(Period.Part.allCases, id: \.self) { part in
+                                        column(day, part: part, maximum: maximum)
+                                    }
+                                }
+                                VStack(spacing: 2) {
+                                    Text(current ? String(localized: "Today") : day.label("EEE"))
+                                        .font(.footnote.weight(current ? .bold : .medium))
+                                        .foregroundStyle(current ? Color.alpine : .ink)
+                                    Text(day.label("Md")).font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44)
                             }
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .padding(.vertical, 6)
-                            .containerRelativeFrame(.horizontal) { available, _ in
-                                available / min(count, max(1, (available / width).rounded(.down)))
-                            }
-                            .background(current ? Color.alpine.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 12))
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(day.label("MMMEd")), \(String(localized: "Snowfall")) \(units.amount(day.weather.snow)), \(String(localized: "Snow quality")) \(day.weather.grade.title)")
+                        .accessibilityLabel("\(day.label("MMMEd")), \(String(localized: "Full day")), \(units.amount(day.weather.snow))")
+                        .accessibilityValue(Period.Part.allCases.map { part in
+                            let weather = forecast.period(day.date, part)?.weather
+                            return "\(part.title) \(units.amount(weather?.snow)), \((weather?.grade ?? .unknown).title)"
+                        }.joined(separator: ", "))
                         .accessibilityHint("View hourly details")
                         .accessibilityIdentifier("day-\(day.date)")
+                        .buttonStyle(.plain)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.vertical, 4)
+                        .containerRelativeFrame(.horizontal) { available, _ in
+                            available / min(count, max(1, (available / width).rounded(.down)))
+                        }
+                        .background(current ? Color.alpine.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(alignment: .trailing) {
+                            if !current && day.date != days.last?.date {
+                                Color(uiColor: .separator).frame(width: 0.5).padding(.vertical, 6)
+                            }
+                        }
                     }
                 }
                 .scrollTargetLayout()
@@ -115,9 +131,10 @@ private struct SnowfallChart: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollIndicatorsFlash(onAppear: true)
             if !showGradeNames {
+                let grades = Set(periods.compactMap { $0.weather.snow == nil ? nil : $0.weather.grade })
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) { legendItems }.fixedSize(horizontal: true, vertical: false)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: legendWidth), alignment: .leading)]) { legendItems }
+                    HStack(spacing: 14) { legendItems(grades) }.fixedSize(horizontal: true, vertical: false)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: legendWidth), alignment: .leading)]) { legendItems(grades) }
                 }
                 .font(.caption.weight(.medium))
                 .foregroundStyle(Color.ink)
@@ -127,9 +144,8 @@ private struct SnowfallChart: View {
         .paperCard(padding: 10)
     }
 
-    private var legendItems: some View {
-        let visible = Set(days.compactMap { $0.weather.snow == nil ? nil : $0.weather.grade })
-        return ForEach(Grade.legendOrder.filter(visible.contains), id: \.self) { grade in
+    private func legendItems(_ visible: Set<Grade>) -> some View {
+        ForEach(Grade.legendOrder.filter(visible.contains), id: \.self) { grade in
             HStack(spacing: 4) {
                 Circle().fill(grade.colors.fill).frame(width: 9, height: 9)
                 Text(grade == .unknown ? grade.title : grade.shortTitle)
@@ -137,31 +153,42 @@ private struct SnowfallChart: View {
         }
     }
 
-    private func bar(_ weather: Conditions, maximum: Double) -> some View {
-        let amount = weather.snow ?? 0
+    private func column(_ day: SnowDay, part: Period.Part, maximum: Double) -> some View {
+        let weather = forecast.period(day.date, part)?.weather
+        let grade = weather?.grade ?? .unknown
+        let amount = weather?.snow ?? 0
         let height = maximum > 0 ? 80.0 : 8.0
-        let barHeight = amount > 0 ? max(3, height * amount / max(1, maximum)) : 2
+        let barHeight = amount > 0 ? max(3, height * amount / maximum) : 2
         return VStack(spacing: 4) {
-            Text(units.snow(weather.snow))
-                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                .foregroundStyle(amount > 0 ? Color.ink : .secondary)
-            RoundedRectangle(cornerRadius: 4)
-                .fill(weather.grade.colors.fill)
-                .frame(width: 22, height: barHeight)
-                .opacity(weather.snow == nil ? 0 : 1)
+            VStack(spacing: 4) {
+                Text(units.snow(weather?.snow))
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(amount > 0 ? Color.ink : .secondary)
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(grade.colors.fill)
+                    .frame(width: 22, height: barHeight)
+                    .opacity(weather?.snow == nil ? 0 : 1)
+            }
+            .padding(.top, height - barHeight)
+            Image(systemName: part.icon)
+                .font(.caption)
+                .foregroundStyle(part == .day ? Color.orange : Color.alpine)
+                .frame(height: 16)
+            if showGradeNames { GradeBadge(grade: grade, compact: true) }
         }
-        .padding(.top, height - barHeight)
-        .padding(.bottom, 5)
+        .frame(maxWidth: .infinity)
     }
 }
 
 private struct DailyMetrics: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric private var iconWidth: CGFloat = 24
-    let days: [SnowDay]
+    @State private var part: Period.Part?
+    let forecast: Forecast
+    let zone: TimeZone
     let today: Conditions
     let units: Units
-    let select: (SnowDay) -> Void
+    let select: (SnowDay, Period.Part?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -169,32 +196,36 @@ private struct DailyMetrics: View {
                 Text("Today").font(.subheadline).foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
+                if let date = forecast.days.first?.date, let day = forecast.period(date, .day), day.source != nil {
+                    LiftHours(day: day, zone: zone).padding(.vertical, 10)
+                    Divider()
+                }
                 group(today.condition().rawValue) {
-                    metric("Weather") { weather in
-                        Label { Text(weather.condition().title) } icon: {
-                            WeatherSymbol(weather: weather).accessibilityHidden(true)
+                    metric("Weather") { weather, night in
+                        Label { Text(weather.condition(night: night).title) } icon: {
+                            WeatherSymbol(weather: weather, night: night).accessibilityHidden(true)
                         }
                     }
-                    metric("Cloud cover") { weather in
+                    metric("Cloud cover") { weather, _ in
                         Text(weather.cloud.map { "\(Int($0.rounded()))%" } ?? "—")
                     }
                 }
                 Divider()
                 group("thermometer.medium") {
-                    metric("High") { Text(units.temperature($0.high, includeUnit: true)) }
-                    metric("Low") { Text(units.temperature($0.low, includeUnit: true)) }
+                    metric("High") { weather, _ in Text(units.temperature(weather.high, includeUnit: true)) }
+                    metric("Low") { weather, _ in Text(units.temperature(weather.low, includeUnit: true)) }
                 }
                 Divider()
                 group("snowflake") {
                     let compact = textSize > .large && !textSize.isAccessibilitySize
-                    metric("Snowfall") { Text(units.amount($0.snow)) }
-                    metric(compact ? "Quality" : "Snow quality") { GradeBadge(grade: $0.grade, compact: compact) }
-                    metric("Rain") { Text(units.rain($0.rain)) }
+                    metric("Snowfall") { weather, _ in Text(units.amount(weather.snow)) }
+                    metric(compact ? "Quality" : "Snow quality") { weather, _ in GradeBadge(grade: weather.grade, compact: compact) }
+                    metric("Rain") { weather, _ in Text(units.rain(weather.rain)) }
                 }
                 Divider()
                 group("wind") {
-                    metric("Peak gust", showWindLegend: true) { WindSpeed(kmh: $0.gust, units: units) }
-                    metric("Wind from") { Text($0.windFrom?.title ?? "—") }
+                    metric("Peak gust", showWindLegend: true) { weather, _ in WindSpeed(kmh: weather.gust, units: units) }
+                    metric("Wind from") { weather, _ in Text(weather.windFrom?.title ?? "—") }
                 }
             }
             .padding(.horizontal, 10)
@@ -218,12 +249,12 @@ private struct DailyMetrics: View {
     }
 
     private func metric<Value: View>(_ title: LocalizedStringKey, showWindLegend: Bool = false,
-                                     @ViewBuilder value: @escaping (Conditions) -> Value) -> some View {
+                                     @ViewBuilder value: @escaping (Conditions, Bool) -> Value) -> some View {
         NavigationLink {
             List {
                 Section {
-                    ForEach(days) { day in
-                        Button { select(day) } label: {
+                    ForEach(forecast.days) { day in
+                        Button { select(day, part) } label: {
                             row(day, value: value)
                         }
                         .buttonStyle(.plain)
@@ -234,12 +265,13 @@ private struct DailyMetrics: View {
                 } header: {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(ForecastRange.upcoming.title)
+                        PeriodPicker(part: $part).textCase(nil)
                         if showWindLegend {
                             WindLegend(units: units).textCase(nil)
                         }
                     }
                 } footer: {
-                    Text("Snow 6 am to 6 am · Weather midnight to midnight")
+                    Text("Day follows scheduled lift hours where available. Night ends at the next opening. Otherwise day runs from 6 am to 6 pm.")
                 }
             }
             .mistBackground()
@@ -248,7 +280,7 @@ private struct DailyMetrics: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.subheadline).underline().foregroundStyle(Color.ink.opacity(0.72))
-                value(today).labelStyle(.titleOnly).fontWeight(.bold).monospacedDigit()
+                value(today, false).labelStyle(.titleOnly).fontWeight(.bold).monospacedDigit()
             }
             .foregroundStyle(Color.ink)
             .lineLimit(textSize.isAccessibilitySize ? nil : 1)
@@ -259,13 +291,17 @@ private struct DailyMetrics: View {
         .buttonStyle(.plain)
     }
 
-    private func row<Value: View>(_ day: SnowDay, value: (Conditions) -> Value) -> some View {
+    private func row<Value: View>(_ day: SnowDay, value: (Conditions, Bool) -> Value) -> some View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 10))
         return HStack(spacing: 10) {
             layout {
                 Text(day.label("MMMEd"))
                 if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
-                value(day.weather).fontWeight(.semibold).monospacedDigit()
+                if let weather = part == nil ? day.weather : part.flatMap({ forecast.period(day.date, $0)?.weather }) {
+                    value(weather, part == .night).fontWeight(.semibold).monospacedDigit()
+                } else {
+                    Text("—")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)

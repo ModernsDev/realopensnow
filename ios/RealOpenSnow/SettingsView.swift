@@ -29,7 +29,8 @@ struct SettingsView: View {
                     Text("Show snowfall by model in forecast details and model agreement in Favorites. The forecast still combines up to 12 models.")
                 }
                 Section("Forecasts") {
-                    Text("Snowfall totals run from 6 am to 6 am the next day. Weather follows the local calendar day. Day runs from 6 am to 6 pm, night from 6 pm to 6 am.")
+                    Text("Day follows scheduled lift hours where available. Night ends at the next opening. Otherwise day runs from 6 am to 6 pm.")
+                    Text("Snow totals combine day and night. Partial hours are prorated for snow and rain. Full-day weather follows the local calendar day.")
                     Text("Snowiest night compares the seven upcoming local nights, including a night in progress. Totals with missing days are shown as —.")
                     Text("Nearby station readings can differ from the selected elevation. Snow depth gain measures the change in snowpack, not snowfall.")
                 }

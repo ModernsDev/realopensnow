@@ -188,6 +188,7 @@ import Testing
     #expect(last.hours.map(\.start) == forecast.hours[336...360].map(\.start))
     let overnight = forecast.hourly(on: dates[13], part: .night)
     #expect(overnight.hours.count == 13 && !overnight.partial)
+    #expect(forecast.period(dates[14], .day)?.source == nil)
     let day = forecast.hourly(on: dates[14], part: .day)
     let night = forecast.hourly(on: dates[14], part: .night)
     #expect(day.hours.map(\.start) == forecast.hours[343..<355].map(\.start))
@@ -216,4 +217,48 @@ import Testing
     #expect(Units.imperial.rain(25.4) == "1 in")
     #expect(Units.imperial.amount(2.54) == "1 in")
     #expect(Units.metric.amount(nil) == "—")
+}
+
+@Test func liftHoursSplitSnowAndHourlyDetailsAcrossSpringForward() async throws {
+    let dates = (13...27).map { "2027-03-\($0)" }
+    let start = try Date("2027-03-13T13:00:00Z", strategy: .iso8601)
+    let ms = Int(start.timeIntervalSince1970) * 1000
+    let hour = 3_600_000
+    let periods: [[String: Any]] = [
+        ["date": dates[0], "part": "day", "start": ms, "end": ms + 12 * hour],
+        ["date": dates[0], "part": "night", "start": ms + 12 * hour, "end": ms + 23 * hour]
+    ]
+    let fields = [
+        "snowfall_sum_gfs_seamless": Array(repeating: 4, count: 27),
+        "rain_sum_gfs_seamless": Array(repeating: 1, count: 27),
+        "wet_snowfall_sum_gfs_seamless": Array(repeating: 0, count: 27),
+        "temperature_2m_min_gfs_seamless": Array(0..<27),
+        "freezing_level_height_min_gfs_seamless": Array(1000..<1027)
+    ]
+    let payload: [String: Any] = [
+        "fetched": start.ISO8601Format(), "timezone": "America/Denver",
+        "query": ["pointId": "alta-base", "resortId": "alta"],
+        "dates": Array(dates.prefix(7)), "extended": ["dates": dates, "daily": [:]] as [String: Any],
+        "past": ["dates": [], "daily": [:]] as [String: Any],
+        "periods": ["periods": periods, "daily": [:]] as [String: Any],
+        "hourly": ["time": (0..<27).map { ms + $0 * hour }, "fields": fields] as [String: Any]
+    ]
+    let data = try JSONSerialization.data(withJSONObject: payload)
+    let forecast = try await WeatherEngine.shared.forecast(data, point: "alta-base", timezone: "America/Denver")
+    let day = try #require(forecast.period(dates[0], .day))
+    let night = try #require(forecast.period(dates[0], .night))
+    #expect(day.source?.host == "www.alta.com")
+    #expect(day.end == night.start)
+    #expect(day.weather.snow == 29 && day.weather.rain == 7.25)
+    #expect(day.weather.low == 3 && day.weather.high == 10)
+    #expect(day.weather.freezingLow == 1003 && day.weather.freezingHigh == 1010)
+    #expect(night.weather.snow == 63 && forecast.days[0].weather.snow == 92)
+    let sun = forecast.hourly(on: dates[0], part: .day)
+    let moon = forecast.hourly(on: dates[0], part: .night)
+    #expect(!sun.partial && !moon.partial)
+    #expect(sun.hours.first?.start == day.start && sun.hours.first?.snow == 3)
+    #expect(sun.hours.last?.end == night.start && sun.hours.last?.snow == 2)
+    #expect(moon.hours.first?.start == night.start && moon.hours.first?.snow == 2)
+    #expect(moon.hours.last?.end == night.end && moon.hours.last?.snow == 1)
+    #expect(moon.hours.last?.isCurrent(at: night.end) == false)
 }

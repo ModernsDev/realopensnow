@@ -182,8 +182,10 @@
 "Excellent" = "极好";
 "Wet" = "湿雪";
 "Cloud" = "云量";
-"6 am to 6 am" = "06:00 至次日 06:00";
-"Snow 6 am to 6 am · Weather midnight to midnight" = "雪量按 06:00 至次日 06:00 累计，天气按当地自然日统计";
-"Snowfall totals run from 6 am to 6 am the next day. Weather follows the local calendar day. Day runs from 6 am to 6 pm, night from 6 pm to 6 am." = "降雪量按当地早上 6 时至次日早上 6 时累计。天气按当地自然日统计。白天为 6 时至 18 时，夜间为 18 时至次日 6 时。";
+"Scheduled lift hours" = "计划营业时间";
+"%@ to next day %@" = "%@ 至次日 %@";
+"Snow %@ · Weather midnight to midnight" = "雪量按 %@ 累计，天气按当地自然日统计";
+"Day follows scheduled lift hours where available. Night ends at the next opening. Otherwise day runs from 6 am to 6 pm." = "白天按雪场计划营业时间计算，夜间从关门算到次日开门。没有营业时间时，白天按 06:00 至 18:00 计算。";
+"Snow totals combine day and night. Partial hours are prorated for snow and rain. Full-day weather follows the local calendar day." = "每日雪量合计白天和夜间的降雪。跨时段的小时降雪和降雨按分钟比例分摊。全天的天气按当地自然日统计。";
 "View hourly details" = "查看逐小时详情";
 "View hourly forecast and details" = "查看逐小时预报和详情";

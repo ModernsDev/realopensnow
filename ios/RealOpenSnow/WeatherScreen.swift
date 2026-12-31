@@ -212,13 +212,14 @@ private struct SnowBanner: View {
             Label("Today’s snowfall forecast", systemImage: "snowflake")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.sun)
-            if let today = forecast?.days.first?.weather {
+            if let forecast, let day = forecast.days.first {
+                let today = day.weather
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(units.amount(today.snow))
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Text("6 am to 6 am").font(.caption.weight(.medium))
+                    Text(forecast.snowWindow(day.date, in: place.zone)).font(.caption.weight(.medium))
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 14) {

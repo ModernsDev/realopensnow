@@ -24,12 +24,9 @@ struct ForecastDetail: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(day?.label("MMMMEEEEd") ?? selection.date).pageTitle()
-                    Picker("Period", selection: $part) {
-                        Text("Full day").tag(Period.Part?.none)
-                        Text("Day").tag(Period.Part.day as Period.Part?)
-                        Text("Night").tag(Period.Part.night as Period.Part?)
-                    }
-                    .pickerStyle(.segmented)
+                    PeriodPicker(part: $part)
+                    LiftHours(day: selection.forecast.period(selection.date, .day), zone: selection.place.zone)
+                        .padding(.horizontal, 6)
                     if let weather = part == nil ? day?.weather : period?.weather {
                         if hourly.hours.isEmpty {
                             Label("Hourly data unavailable for this period", systemImage: "clock.badge.exclamationmark")
@@ -37,7 +34,7 @@ struct ForecastDetail: View {
                                 .foregroundStyle(.secondary)
                                 .paperCard()
                         } else {
-                            HourlyForecast(hours: hourly.hours, place: selection.place,
+                            HourlyForecast(hours: hourly.hours, part: part, place: selection.place,
                                            title: historical ? "Hourly estimates" : "Hourly forecast", partial: hourly.partial)
                         }
                         if WindRisk.at(weather.gust) != nil || hourly.hours.contains(where: { WindRisk.at($0.gust) != nil }) {
@@ -89,7 +86,7 @@ struct ForecastDetail: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
-                Text("Snow 6 am to 6 am · Weather midnight to midnight")
+                Text("Snow \(selection.forecast.snowWindow(selection.date, in: selection.place.zone)) · Weather midnight to midnight")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -139,6 +136,43 @@ struct ForecastDetail: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+struct PeriodPicker: View {
+    @Binding var part: Period.Part?
+
+    var body: some View {
+        Picker("Period", selection: $part) {
+            Text("Full day").tag(Period.Part?.none)
+            ForEach(Period.Part.allCases, id: \.self) { option in
+                Text(option.title).tag(Optional(option))
+            }
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
+struct LiftHours: View {
+    let day: Period?
+    let zone: TimeZone
+
+    var body: some View {
+        if let day, let source = day.source {
+            Link(destination: source) {
+                LabeledContent {
+                    HStack(spacing: 5) {
+                        Text("\(day.start.local(zone, "jm")) – \(day.end.local(zone, "jm"))")
+                            .monospacedDigit()
+                        Image(systemName: "arrow.up.right").font(.caption)
+                    }
+                } label: {
+                    Label("Scheduled lift hours", systemImage: "clock")
+                }
+            }
+            .font(.subheadline.weight(.medium))
+            .accessibilityIdentifier("lift-hours")
         }
     }
 }

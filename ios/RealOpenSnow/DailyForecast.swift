@@ -27,9 +27,9 @@ struct DailyForecast: View {
     let select: (ForecastSelection) -> Void
 
     var body: some View {
-        let days = range == .history ? forecast.past : forecast.days
+        let chartDays = range == .history ? forecast.past : forecast.days
         VStack(alignment: .leading, spacing: 4) {
-            PanelHeader(title: "Daily") {
+            PanelHeader(title: range == .history ? "Daily history" : "Daily") {
                 Picker("Forecast range", selection: $range) {
                     ForEach(ForecastRange.allCases, id: \.self) { range in
                         Text(range.title).tag(range)
@@ -38,10 +38,10 @@ struct DailyForecast: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("forecast-range")
             }
-            if days.isEmpty {
+            if chartDays.isEmpty {
                 Text("No data for this period").foregroundStyle(.secondary).paperCard(padding: 12)
             } else {
-                SnowfallChart(days: days, today: forecast.days.first?.date, units: store.units, select: open)
+                SnowfallChart(days: chartDays, today: forecast.days.first?.date, units: store.units, select: open)
                     .id(range)
                 if range == .history {
                     Text("Historical estimates from past forecasts")
@@ -49,8 +49,8 @@ struct DailyForecast: View {
                 }
             }
         }
-        if let preview = range == .history ? days.last : days.first {
-            DailyMetrics(days: days, preview: preview, range: range, units: store.units, select: open)
+        if let today = forecast.days.first {
+            DailyMetrics(days: forecast.days, today: today.weather, units: store.units, select: open)
         }
     }
 
@@ -106,7 +106,7 @@ private struct SnowfallChart: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(day.label("MMMEd")), \(String(localized: "Snowfall")) \(units.amount(day.weather.snow)), \(String(localized: "Snow quality")) \(day.weather.grade.title)")
-                        .accessibilityHint("View hourly forecast and details")
+                        .accessibilityHint("View hourly details")
                         .accessibilityIdentifier("day-\(day.date)")
                     }
                 }
@@ -159,19 +159,17 @@ private struct DailyMetrics: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric private var iconWidth: CGFloat = 24
     let days: [SnowDay]
-    let preview: SnowDay
-    let range: ForecastRange
+    let today: Conditions
     let units: Units
     let select: (SnowDay) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             PanelHeader(title: "Forecast details") {
-                Text(range == .history ? preview.label("MMMEd") : String(localized: "Today"))
-                    .font(.subheadline).foregroundStyle(.secondary)
+                Text("Today").font(.subheadline).foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
-                group(preview.weather.condition().rawValue) {
+                group(today.condition().rawValue) {
                     metric("Weather") { weather in
                         Label { Text(weather.condition().title) } icon: {
                             WeatherSymbol(weather: weather).accessibilityHidden(true)
@@ -235,16 +233,13 @@ private struct DailyMetrics: View {
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(range.title)
+                        Text(ForecastRange.upcoming.title)
                         if showWindLegend {
                             WindLegend(units: units).textCase(nil)
                         }
                     }
                 } footer: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        if range == .history { Text("Historical estimates from past forecasts") }
-                        Text("Snow 6 am to 6 am · Weather midnight to midnight")
-                    }
+                    Text("Snow 6 am to 6 am · Weather midnight to midnight")
                 }
             }
             .mistBackground()
@@ -253,7 +248,7 @@ private struct DailyMetrics: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.subheadline).underline().foregroundStyle(Color.ink.opacity(0.72))
-                value(preview.weather).labelStyle(.titleOnly).fontWeight(.bold).monospacedDigit()
+                value(today).labelStyle(.titleOnly).fontWeight(.bold).monospacedDigit()
             }
             .foregroundStyle(Color.ink)
             .lineLimit(textSize.isAccessibilitySize ? nil : 1)

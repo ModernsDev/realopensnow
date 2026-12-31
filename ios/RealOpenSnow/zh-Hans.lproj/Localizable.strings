@@ -106,7 +106,7 @@
 "Station data from USDA NRCS, NOAA/NWS, JMA AMeDAS and CoCoRaHS (CC BY 3.0)." = "测站数据来自美国农业部 NRCS、NOAA/NWS、日本气象厅 AMeDAS 及 CoCoRaHS（CC BY 3.0）。";
 "Station site" = "测站";
 "Summit" = "山顶";
-"Tap a day for hourly details" = "轻点日期查看逐小时预报";
+"Tap a day for hourly details" = "轻点日期查看逐小时详情";
 "Temperature" = "气温";
 "Totals use local time at each location. Blue is snow, purple is wet snow and orange is rain." = "各地按当地时间累计。蓝色为降雪，紫色为湿雪，橙色为降雨。";
 "The latest forecast is out of date." = "最新预报已过期。";
@@ -137,6 +137,7 @@
 "The most snow over seven nights rated good or excellent, excluding wide, uncertain or single-model forecasts." = "比较未来七晚，只看雪质为好或极好的预报，排除模型分歧大、降雪不确定或仅有单一模型的时段，再按雪量选出最高的一晚。";
 "Partial data" = "部分数据缺失";
 "Daily" = "逐日预报";
+"Daily history" = "逐日历史";
 "Advanced" = "高级功能";
 "Compare weather models" = "多模型对比";
 "Show snowfall by model in forecast details and model agreement in Favorites. The forecast still combines up to 12 models." = "开启后，预报详情会列出各模型的降雪量，收藏页会显示模型一致性。综合预报仍使用最多 12 个模型加权计算。";
@@ -184,4 +185,5 @@
 "6 am to 6 am" = "06:00 至次日 06:00";
 "Snow 6 am to 6 am · Weather midnight to midnight" = "雪量按 06:00 至次日 06:00 累计，天气按当地自然日统计";
 "Snowfall totals run from 6 am to 6 am the next day. Weather follows the local calendar day. Day runs from 6 am to 6 pm, night from 6 pm to 6 am." = "降雪量按当地早上 6 时至次日早上 6 时累计。天气按当地自然日统计。白天为 6 时至 18 时，夜间为 18 时至次日 6 时。";
+"View hourly details" = "查看逐小时详情";
 "View hourly forecast and details" = "查看逐小时预报和详情";

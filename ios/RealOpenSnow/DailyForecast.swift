@@ -60,7 +60,7 @@ struct DailyForecast: View {
 }
 
 private struct SnowfallChart: View {
-    @ScaledMetric(relativeTo: .subheadline) private var columnWidth: CGFloat = 88
+    @ScaledMetric(relativeTo: .caption) private var dayWidth: CGFloat = 48
     @ScaledMetric(relativeTo: .caption) private var legendWidth: CGFloat = 76
     @Environment(\.accessibilityDifferentiateWithoutColor) private var showGradeNames
     let days: [SnowDay]
@@ -71,9 +71,9 @@ private struct SnowfallChart: View {
     var body: some View {
         let periods = days.flatMap { day in Period.Part.allCases.compactMap { forecast.period(day.date, $0) } }
         let maximum = periods.compactMap(\.weather.snow).max() ?? 0
-        let width = max(88, columnWidth)
+        let width = max(44, showGradeNames ? dayWidth * 2 : dayWidth)
         let count = CGFloat(days.count)
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             HStack {
                 Label(units.snowUnit, systemImage: "snowflake")
                     .foregroundStyle(Color.alpine)
@@ -86,21 +86,17 @@ private struct SnowfallChart: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
                     ForEach(days) { day in
-                        let current = day.date == forecast.days.first?.date
                         Button { select(day) } label: {
-                            VStack(spacing: 0) {
-                                HStack(spacing: 0) {
+                            VStack(spacing: 2) {
+                                HStack(alignment: .bottom, spacing: 0) {
                                     ForEach(Period.Part.allCases, id: \.self) { part in
                                         column(day, part: part, maximum: maximum)
                                     }
                                 }
-                                VStack(spacing: 2) {
-                                    Text(current ? String(localized: "Today") : day.label("EEE"))
-                                        .font(.footnote.weight(current ? .bold : .medium))
-                                        .foregroundStyle(current ? Color.alpine : .ink)
-                                    Text(day.label("Md")).font(.caption).foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 44)
+                                Text(day.date == forecast.days.first?.date ? String(localized: "Today") : day.label("EEE"))
+                                    .font(.footnote.weight(.medium))
+                                    .foregroundStyle(Color.ink)
+                                Text(day.label("Md")).font(.caption).foregroundStyle(.secondary)
                             }
                             .contentShape(Rectangle())
                         }
@@ -114,14 +110,19 @@ private struct SnowfallChart: View {
                         .buttonStyle(.plain)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .padding(.vertical, 4)
                         .containerRelativeFrame(.horizontal) { available, _ in
                             available / min(count, max(1, (available / width).rounded(.down)))
                         }
-                        .background(current ? Color.alpine.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 12))
                         .overlay(alignment: .trailing) {
-                            if !current && day.date != days.last?.date {
-                                Color(uiColor: .separator).frame(width: 0.5).padding(.vertical, 6)
+                            if day.date != days.last?.date {
+                                Canvas { context, size in
+                                    var line = Path()
+                                    line.move(to: CGPoint(x: size.width / 2, y: 0))
+                                    line.addLine(to: CGPoint(x: size.width / 2, y: size.height))
+                                    context.stroke(line, with: .color(.ink.opacity(0.35)), style: StrokeStyle(dash: [3, 3]))
+                                }
+                                .frame(width: 1)
+                                .allowsHitTesting(false)
                             }
                         }
                     }
@@ -141,7 +142,7 @@ private struct SnowfallChart: View {
                 .accessibilityHidden(true)
             }
         }
-        .paperCard(padding: 10)
+        .paperCard(padding: 7)
     }
 
     private func legendItems(_ visible: Set<Grade>) -> some View {
@@ -159,14 +160,17 @@ private struct SnowfallChart: View {
         let amount = weather?.snow ?? 0
         let height = maximum > 0 ? 80.0 : 8.0
         let barHeight = amount > 0 ? max(3, height * amount / maximum) : 2
-        return VStack(spacing: 4) {
-            VStack(spacing: 4) {
+        return VStack(spacing: 3) {
+            VStack(spacing: 2) {
                 Text(units.snow(weather?.snow))
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                    .allowsTightening(true)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(amount > 0 ? Color.ink : .secondary)
-                RoundedRectangle(cornerRadius: 4)
+                    .padding(.horizontal, 1)
+                Rectangle()
                     .fill(grade.colors.fill)
-                    .frame(width: 22, height: barHeight)
+                    .frame(height: barHeight)
                     .opacity(weather?.snow == nil ? 0 : 1)
             }
             .padding(.top, height - barHeight)

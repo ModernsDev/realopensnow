@@ -215,7 +215,9 @@ import Testing
     #expect(Units.imperial.wind(station.windKmh?.value) == "10 mph")
     #expect(station.fresh(station.tempC, at: now.addingTimeInterval(9000)) == nil)
     #expect(Units.imperial.rain(25.4) == "1 in")
-    #expect(Units.imperial.amount(2.54) == "1 in")
+    #expect(Units.imperial.amount(2.54) == "1.0 in")
+    #expect(Units.metric.snow(0) == "0.0")
+    #expect(Units.metric.snow(0.02) == "<0.1")
     #expect(Units.metric.amount(nil) == "—")
 }
 

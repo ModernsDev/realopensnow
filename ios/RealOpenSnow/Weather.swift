@@ -408,7 +408,7 @@ enum Units: String, Codable, CaseIterable {
         guard let cm else { return "—" }
         let value = self == .metric ? cm : cm / 2.54
         if value > 0 && value < 0.1 { return "<" + 0.1.formatted() }
-        return value.formatted(.number.precision(.fractionLength(0...1)))
+        return value.formatted(.number.precision(.fractionLength(1)))
     }
 
     func amount(_ cm: Double?) -> String {

@@ -202,7 +202,9 @@ import Testing
     #expect(WindRisk.at(64.9) == .uncomfortable)
     #expect(WindRisk.at(65) == .liftHold)
     #expect(Units.metric.windDescription(nil) == "—")
-    #expect(Units.metric.wind(39.99, includeUnit: false) == "<40")
+    #expect(Units.metric.wind(39.99, includeUnit: false) == "<40.0")
+    #expect(Units.metric.wind(40) == "40.0 km/h")
+    #expect(Units.imperial.wind(64.99, includeUnit: false) == "<40.4")
     #expect(Units.imperial.wind(64) == "\(39.8.formatted()) mph")
     #expect(Units.imperial.windDescription(65) == "\(40.4.formatted()) mph, \(WindRisk.liftHold.title)")
 }
@@ -212,11 +214,22 @@ import Testing
     let now = try Date("2026-12-09T09:30:00Z", strategy: .iso8601)
     let station = try await WeatherEngine.shared.station(data, id: "alta", now: now)
     #expect(Units.imperial.temperature(station.fresh(station.tempC, at: now)?.value) == "23°")
-    #expect(Units.imperial.wind(station.windKmh?.value) == "10 mph")
+    #expect(Units.imperial.wind(station.windKmh?.value) == "10.0 mph")
     #expect(station.fresh(station.tempC, at: now.addingTimeInterval(9000)) == nil)
-    #expect(Units.imperial.rain(25.4) == "1 in")
-    #expect(Units.imperial.amount(2.54) == "1 in")
+}
+
+@Test func measurementPrecisionIsConsistentAcrossViews() {
+    #expect(Units.imperial.rain(25.4) == "1.00 in")
+    #expect(Units.imperial.rain(2.54, includeUnit: false) == "0.10")
+    #expect(Units.imperial.rain(0.2) == "<0.01 in")
+    #expect(Units.metric.rain(0, includeUnit: false) == "0.0")
+    #expect(Units.metric.rain(1.27) == "1.3 mm")
+    #expect(Units.imperial.amount(2.54) == "1.0 in")
+    #expect(Units.metric.snow(0) == "0.0")
+    #expect(Units.metric.snow(0.02) == "<0.1")
     #expect(Units.metric.amount(nil) == "—")
+    #expect(Units.metric.distance(1000) == "1.0 km")
+    #expect(Units.imperial.distance(1609.344) == "1.0 mi")
 }
 
 @Test func liftHoursSplitSnowAndHourlyDetailsAcrossSpringForward() async throws {

@@ -61,6 +61,7 @@ struct DailyForecast: View {
 
 private struct SnowfallChart: View {
     @ScaledMetric(relativeTo: .caption) private var dayWidth: CGFloat = 48
+    @ScaledMetric(relativeTo: .caption) private var amountSize: CGFloat = 10
     @ScaledMetric(relativeTo: .caption) private var legendWidth: CGFloat = 76
     @Environment(\.accessibilityDifferentiateWithoutColor) private var showGradeNames
     let days: [SnowDay]
@@ -71,7 +72,8 @@ private struct SnowfallChart: View {
     var body: some View {
         let periods = days.flatMap { day in Period.Part.allCases.compactMap { forecast.period(day.date, $0) } }
         let maximum = periods.compactMap(\.weather.snow).max() ?? 0
-        let width = max(44, showGradeNames ? dayWidth * 2 : dayWidth)
+        let digits = max(3, units.snow(maximum).filter(\.isNumber).count)
+        let width = max(44, showGradeNames ? dayWidth * 2 : dayWidth * CGFloat(digits) / 3)
         let count = CGFloat(days.count)
         VStack(spacing: 6) {
             HStack {
@@ -84,7 +86,7 @@ private struct SnowfallChart: View {
             .font(.caption.weight(.medium))
             .padding(.horizontal, 6)
             ScrollView(.horizontal) {
-                HStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: 0) {
                     ForEach(days) { day in
                         Button { select(day) } label: {
                             VStack(spacing: 2) {
@@ -163,14 +165,14 @@ private struct SnowfallChart: View {
         return VStack(spacing: 3) {
             VStack(spacing: 2) {
                 Text(units.snow(weather?.snow))
-                    .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
-                    .allowsTightening(true)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: amountSize, weight: .bold, design: .rounded).monospacedDigit())
+                    .kerning(-amountSize * 0.04)
+                    .fixedSize()
                     .foregroundStyle(amount > 0 ? Color.ink : .secondary)
-                    .padding(.horizontal, 1)
-                Rectangle()
+                UnevenRoundedRectangle(topLeadingRadius: barHeight, topTrailingRadius: barHeight, style: .circular)
                     .fill(grade.colors.fill)
                     .frame(height: barHeight)
+                    .padding(.horizontal, 2)
                     .opacity(weather?.snow == nil ? 0 : 1)
             }
             .padding(.top, height - barHeight)

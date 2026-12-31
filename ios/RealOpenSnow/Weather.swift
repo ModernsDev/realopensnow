@@ -404,11 +404,15 @@ enum Units: String, Codable, CaseIterable {
     var rainUnit: String { self == .metric ? "mm" : "in" }
     var windUnit: String { self == .metric ? "km/h" : "mph" }
 
+    private func precipitation(_ value: Double, hundredths: Bool = false) -> String {
+        let threshold = hundredths ? 0.01 : 0.1
+        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(hundredths ? 2 : 1))
+        return value > 0 && value < threshold ? "<" + threshold.formatted(format) : value.formatted(format)
+    }
+
     func snow(_ cm: Double?) -> String {
         guard let cm else { return "—" }
-        let value = self == .metric ? cm : cm / 2.54
-        if value > 0 && value < 0.1 { return "<" + 0.1.formatted() }
-        return value.formatted(.number.precision(.fractionLength(1)))
+        return precipitation(self == .metric ? cm : cm / 2.54)
     }
 
     func amount(_ cm: Double?) -> String {
@@ -424,15 +428,10 @@ enum Units: String, Codable, CaseIterable {
     func wind(_ kmh: Double?, includeUnit: Bool = true) -> String {
         guard let kmh else { return "—" }
         let factor = self == .metric ? 1.0 : 1.609344
-        let speed = kmh / factor
-        let rounded = speed.rounded()
-        var value = String(Int(rounded))
-        if let threshold = WindRisk.allCases.first(where: { ($0.rawValue / factor).rounded() == rounded }) {
-            let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
-            value = speed.formatted(format)
-            if kmh < threshold.rawValue && value == (threshold.rawValue / factor).formatted(format) {
-                value = "<" + value
-            }
+        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
+        var value = (kmh / factor).formatted(format)
+        if WindRisk.allCases.contains(where: { kmh < $0.rawValue && value == ($0.rawValue / factor).formatted(format) }) {
+            value = "<" + value
         }
         return includeUnit ? "\(value) \(windUnit)" : value
     }
@@ -444,11 +443,7 @@ enum Units: String, Codable, CaseIterable {
 
     func rain(_ mm: Double?, includeUnit: Bool = true) -> String {
         guard let mm else { return "—" }
-        let value = self == .metric ? mm : mm / 25.4
-        let threshold = self == .metric ? 0.1 : 0.01
-        let amount = value > 0 && value < threshold
-            ? "<" + threshold.formatted()
-            : value.formatted(.number.precision(.fractionLength(0...(self == .metric ? 1 : 2))))
+        let amount = precipitation(self == .metric ? mm : mm / 25.4, hundredths: self == .imperial)
         return includeUnit ? "\(amount) \(rainUnit)" : amount
     }
 
@@ -459,6 +454,6 @@ enum Units: String, Codable, CaseIterable {
 
     func distance(_ meters: Double) -> String {
         let n = meters / (self == .metric ? 1000 : 1609.344)
-        return "\(n.formatted(.number.precision(.fractionLength(0...1)))) \(self == .metric ? "km" : "mi")"
+        return "\(n.formatted(.number.precision(.fractionLength(1)))) \(self == .metric ? "km" : "mi")"
     }
 }

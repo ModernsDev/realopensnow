@@ -3,7 +3,7 @@ import { useId, useState, type KeyboardEvent } from 'react'
 import { searchResorts, type Resort } from './catalog'
 import { parseCoordinates } from './customLocations'
 
-export function ResortSearch({ resorts, favorites, onSelect, onCustom, placeholder = t('搜索雪场或输入坐标', 'Search resorts or coordinates') }: { resorts: Resort[]; favorites: string[]; onSelect: (id: string) => void; onCustom?: (coordinates: string) => void; placeholder?: string }) {
+export function ResortSearch({ resorts, onSelect, onCustom, placeholder = t('搜索雪场或输入坐标', 'Search resorts or coordinates') }: { resorts: Resort[]; onSelect: (id: string) => void; onCustom?: (coordinates: string) => void; placeholder?: string }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -39,12 +39,12 @@ export function ResortSearch({ resorts, favorites, onSelect, onCustom, placehold
     onMouseEnter: () => setActive(i), onClick: () => choose(i),
   })
   return <div className="search">
-    <input role="combobox" aria-label={t('搜索雪场', 'Search resorts')} placeholder={placeholder} value={query} autoComplete="off"
+    <input role="combobox" aria-label={placeholder} placeholder={placeholder} value={query} autoComplete="off"
       aria-expanded={shown} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={shown && count ? `${id}-${index}` : undefined}
       onChange={e => { setQuery(e.target.value); setOpen(true); setActive(0) }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown} />
     {shown && <ul id={`${id}-list`} role="listbox" aria-label={t('匹配的雪场', 'Matching resorts')} className="suggestions" onMouseDown={e => e.preventDefault()}>
       {suggestions.map((r, i) => <li key={r.id} {...option(i)}>
-        <span><strong>{r.name}</strong><small>{r.region}</small></span>{favorites.includes(r.id) && <span className="saved" aria-label={t('已收藏', 'Favorite')}>★</span>}
+        <span><strong>{r.name}</strong><small>{r.region}</small></span>
       </li>)}
       {term && !coordinates && !suggestions.length && <li role="option" aria-disabled className="none">{t('没有匹配的雪场', 'No matching resorts')}</li>}
       {onCustom && <li {...option(suggestions.length)}><span><strong>{t('添加自定义坐标', 'Add a custom location')}</strong>{coordinates && <small>{coordinates}</small>}</span></li>}

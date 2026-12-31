@@ -5,6 +5,7 @@ import { temp, wind, type Units } from './units'
 import { ascending, cell, sortRows, summarize, type Cell, type Metric, type SortKey } from './compareForecasts'
 import { gradeColors, gradeOrder, gradeStyle, snowGrades } from './snowQuality'
 import { ResortSearch } from './ResortSearch'
+import { compareLimit } from './compareList'
 import { models, snow, weighted, weightLabel, type ForecastPayload, type Weights } from './weather'
 
 export type Band = 'base' | 'mid' | 'top'
@@ -65,16 +66,13 @@ function summaryLabel(metric: Metric, n: number | null, units: Units) {
   return snow(n, units.snow)
 }
 
-export function Comparison({ rows, all, favorites, limit, band, setBand, onAdd, onRemove, onOpen, weights, hidden, model, setModel, units, now }: {
+export function Comparison({ rows, all, band, setBand, onAdd, onRemove, weights, hidden, model, setModel, units, now }: {
   rows: CompareRow[]
   all: Resort[]
-  favorites: string[]
-  limit: number
   band: Band
   setBand: (band: Band) => void
-  onAdd: (ids: string[]) => void
+  onAdd: (id: string) => void
   onRemove: (id: string) => void
-  onOpen: (id: string) => void
   weights: Weights
   hidden: string[]
   model: string
@@ -88,8 +86,18 @@ export function Comparison({ rows, all, favorites, limit, band, setBand, onAdd, 
   const setMetric = (m: Metric) => { setMetricState(m); setSort({ key: 'summary', asc: ascending[m] }) }
   const [, from, to] = windows[range]
   const offsets = Array.from({ length: to - from + 1 }, (_, i) => from + i)
-  const ids = rows.map(r => r.resort.id)
-  const missing = favorites.filter(id => !ids.includes(id))
+  const ids = new Set(rows.map(r => r.resort.id))
+  const picker = <div className="compare-bar">
+    {rows.length < compareLimit
+      ? <ResortSearch resorts={all.filter(r => !ids.has(r.id))} placeholder={t('添加雪场到对比', 'Add a resort to compare')} onSelect={onAdd} />
+      : <span>{t('对比清单已满，请先移除一个雪场。', 'Your list is full. Remove a resort to add another.')}</span>}
+    <span className="muted">{rows.length}/{compareLimit}</span>
+  </div>
+  if (!rows.length) return <section className="detail compare">
+    {picker}
+    <p role="status" className="muted">{t('对比清单为空。用上方搜索添加雪场。', 'Your comparison list is empty. Use the search above to add resorts.')}</p>
+  </section>
+
   const computed = rows.map(row => {
     const cells = row.data ? offsets.map(o => cell(row.data!, metric, model, o)) : []
     return { ...row, cells, summary: row.data ? summarize(metric, cells) : null }
@@ -107,19 +115,15 @@ export function Comparison({ rows, all, favorites, limit, band, setBand, onAdd, 
   const options = models.filter(m => m.id === model || !hidden.includes(m.id))
 
   return <section className="detail compare">
-    <div className="compare-bar">
-      <ResortSearch resorts={all} favorites={ids} placeholder={t('添加雪场到对比', 'Add a resort to compare')} onSelect={id => onAdd([id])} />
-      {missing.length > 0 && rows.length < limit && <button onClick={() => onAdd(missing)}>{t(`加入我的雪场（${missing.length}）`, `Add my resorts (${missing.length})`)}</button>}
-      <span className="muted">{rows.length}/{limit}</span>
-    </div>
+    {picker}
     <div className="controls compare-controls">
       <div className="mode-switch" role="group" aria-label={t('对比模式', 'Comparison mode')}>{(Object.keys(metrics) as Metric[]).map(m => <button key={m} aria-pressed={metric === m} onClick={() => setMetric(m)}>{metrics[m].name}</button>)}</div>
-      <div className="mode-switch" role="group" aria-label={t('海拔', 'Elevation')}>{(Object.keys(bands) as Band[]).map(b => <button key={b} aria-pressed={band === b} onClick={() => setBand(b)}>{bands[b]}</button>)}</div>
       <div className="mode-switch" role="group" aria-label={t('时间窗口', 'Window')}>{(Object.keys(windows) as Window[]).map(w => <button key={w} aria-pressed={range === w} onClick={() => setRange(w)}>{windows[w][0]}</button>)}</div>
+      <div className="mode-switch" role="group" aria-label={t('海拔', 'Elevation')}>{(Object.keys(bands) as Band[]).map(b => <button key={b} aria-pressed={band === b} onClick={() => setBand(b)}>{bands[b]}</button>)}</div>
       <label>{t('模型', 'Model')} <select value={model} onChange={e => setModel(e.target.value)}>{[weighted, ...options].map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
     </div>
-    <p className="compare-window">{metrics[metric].hint} {t('单位：', 'Unit: ')}{unit} · {bands[band]}{t('预报', ' forecast')}</p>
-    {rows.length ? <div className="table-scroll" tabIndex={0} role="region" aria-label={t('雪场热力图，可横向滚动', 'Resort heatmap, scrolls horizontally')}>
+    <p className="compare-window">{metrics[metric].hint} <span>{t('单位：', 'Unit: ')}{unit} · {bands[band]}{t('预报', ' forecast')}</span></p>
+    <div className="table-scroll" tabIndex={0} role="region" aria-label={t('雪场热力图，可横向滚动', 'Resort heatmap, scrolls horizontally')}>
       <table className="heatmap">
         <thead><tr>
           <th scope="col" className="heat-name">{t('雪场', 'Resort')}</th>
@@ -128,7 +132,7 @@ export function Comparison({ rows, all, favorites, limit, band, setBand, onAdd, 
         </tr></thead>
         <tbody>{sorted.map(({ resort, point, error, loading, cells, summary }) => <tr key={resort.id}>
           <th scope="row" className="heat-name">
-            <button className="heat-open" onClick={() => onOpen(resort.id)}>{resort.name}</button>
+            <a className="heat-open" href={`#resorts/${resort.id}`}>{resort.name}</a>
             <small>{point.kind === band ? '' : `${bands[band]}${t('无数据，用', ' n/a, using')} `}{elevationLabel(point, units)}</small>
             <button className="heat-remove" aria-label={`${t('移除', 'Remove')} ${resort.name}`} onClick={() => onRemove(resort.id)}>×</button>
           </th>
@@ -141,7 +145,7 @@ export function Comparison({ rows, all, favorites, limit, band, setBand, onAdd, 
               </td>)}</>}
         </tr>)}</tbody>
       </table>
-    </div> : <p className="empty">{t('对比清单为空。用上方搜索添加雪场，或一键加入我的雪场。', 'The comparison list is empty. Add resorts with the search above, or add your resorts in one click.')}</p>}
+    </div>
     {(metric === 'quality' || metric === 'powder') && <p className="heat-legend">{gradeOrder.map(g => <span key={g}><i style={{ background: gradeColors[g] }} />{snowGrades[g].name}</span>)}</p>}
     {model === weighted.id && <p className="muted">{t('加权综合', 'Weighted blend')} = {weightLabel(weights)} · <a href="#settings">{t('修改权重', 'Edit weights')}</a></p>}
   </section>

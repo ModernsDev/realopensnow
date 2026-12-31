@@ -6,12 +6,12 @@ import type { ForecastRange } from './forecastRange'
 import type { Weights } from './weather'
 
 export type Account = { id: string; name: string; email: string; image: string | null }
-export type UserData = { favorites: string[]; compare: string[]; customLocations: CustomLocation[]; weights: Weights; hidden: string[]; units: Units; chartLayers: ChartLayers; forecastRange: ForecastRange }
+export type UserData = { compare: string[]; customLocations: CustomLocation[]; weights: Weights; hidden: string[]; units: Units; chartLayers: ChartLayers; forecastRange: ForecastRange }
 
 export const accountsEnabled = import.meta.env.VITE_HOSTED_FORECAST === '1'
 
 export async function loadAccount(): Promise<{ user: Account; data: UserData | null } | null> {
-  const response = await fetch('/api/me', { credentials: 'same-origin' })
+  const response = await fetch('/api/me', { credentials: 'same-origin', signal: AbortSignal.timeout(10000) })
   if (response.status === 401) return null
   if (!response.ok) throw new Error(t(`读取账户失败（${response.status}）`, `Could not load your account (${response.status})`))
   return response.json()

@@ -304,6 +304,12 @@ struct Forecast: Decodable {
     let periods: [Period]
     let hours: [Hour]
 
+    func nextHours(from now: Date) -> (hours: [Hour], partial: Bool) {
+        let selected = Array(hours.drop { $0.end <= now }.prefix(24))
+        guard selected.contains(where: \.hasData) else { return ([], false) }
+        return (selected, selected.count < 24 || selected.contains { !$0.hasData })
+    }
+
     func hourly(on date: String, part: Period.Part?) -> (hours: [Hour], partial: Bool) {
         let range: Range<Date>
         var edges: [Hour]?

@@ -57,8 +57,9 @@
 "My order" = "自定顺序";
 "Name" = "按名称";
 "Nearby ski areas" = "附近雪场";
-"Nearby station" = "附近测站";
-"Nearby station readings can differ from the selected elevation. Snow depth gain measures the change in snowpack, not snowfall." = "附近测站的海拔可能与选定的预报海拔不同。积雪增量是雪层厚度的变化，和实际降雪量有区别。";
+"Nearby conditions" = "附近实况";
+"Nearby conditions may be measured at a different elevation. Snow depth gain measures the change in snowpack, not snowfall." = "附近实况来自气象站，所在海拔可能与所选的预报海拔不同。积雪增量是雪层厚度的变化，和实际降雪量有区别。";
+"Next 10 days" = "未来 10 天";
 "Next 15 days" = "未来 15 天";
 "Next 3 days" = "未来 3 天";
 "Next 7 days" = "未来 7 天";
@@ -137,6 +138,7 @@
 "The most snow over seven nights rated good or excellent, excluding wide, uncertain or single-model forecasts." = "比较未来七晚，只看雪质为好或极好的预报，排除模型分歧大、降雪不确定或仅有单一模型的时段，再按雪量选出最高的一晚。";
 "Partial data" = "部分数据缺失";
 "Daily" = "逐日预报";
+"Daily details" = "逐日详情";
 "Daily history" = "逐日历史";
 "Advanced" = "高级功能";
 "Compare weather models" = "多模型对比";
@@ -151,6 +153,7 @@
 "Rain and snow" = "雨夹雪";
 "High %@" = "最高 %@";
 "Low %@" = "最低 %@";
+"Date" = "日期";
 "Time" = "时间";
 "Weather" = "天气";
 "High" = "最高温";

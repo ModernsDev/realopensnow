@@ -32,7 +32,7 @@ struct SettingsView: View {
                     Text("Day follows scheduled lift hours where available. Night ends at the next opening. Otherwise day runs from 6 am to 6 pm.")
                     Text("Snow totals combine day and night. Partial hours are prorated for snow and rain. Full-day weather follows the local calendar day.")
                     Text("Snowiest night compares the seven upcoming local nights, including a night in progress. Totals with missing days are shown as —.")
-                    Text("Nearby station readings can differ from the selected elevation. Snow depth gain measures the change in snowpack, not snowfall.")
+                    Text("Nearby conditions may be measured at a different elevation. Snow depth gain measures the change in snowpack, not snowfall.")
                 }
                 Section("Location & privacy") {
                     Text("Favorites and preferences are stored on this iPhone. Using GPS or a map pin sends coordinates to RealOpenSnow and Open-Meteo. Service logs may include these coordinates.")

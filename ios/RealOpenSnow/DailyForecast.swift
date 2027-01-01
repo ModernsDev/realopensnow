@@ -8,30 +8,41 @@ struct ForecastSelection: Identifiable {
     var id: String { place.id + date }
 }
 
-private enum ForecastRange: CaseIterable {
-    case history, upcoming
+enum ForecastRange: CaseIterable {
+    case week, tenDays, fifteenDays, history
 
     var title: String {
         switch self {
+        case .week: String(localized: "Next 7 days")
+        case .tenDays: String(localized: "Next 10 days")
+        case .fifteenDays: String(localized: "Next 15 days")
         case .history: String(localized: "Past 7 days")
-        case .upcoming: String(localized: "Next 15 days")
+        }
+    }
+
+    func days(in forecast: Forecast) -> [SnowDay] {
+        switch self {
+        case .week: Array(forecast.days.prefix(7))
+        case .tenDays: Array(forecast.days.prefix(10))
+        case .fifteenDays: forecast.days
+        case .history: forecast.past
         }
     }
 }
 
 struct DailyForecast: View {
     @Environment(SnowStore.self) private var store
-    @State private var range = ForecastRange.upcoming
+    @State private var range = ForecastRange.fifteenDays
     let place: Place
     let forecast: Forecast
     let select: (ForecastSelection) -> Void
 
     var body: some View {
-        let chartDays = range == .history ? forecast.past : forecast.days
+        let chartDays = range.days(in: forecast)
         VStack(alignment: .leading, spacing: 4) {
             PanelHeader(title: range == .history ? "Daily history" : "Daily") {
                 Picker("Forecast range", selection: $range) {
-                    ForEach(ForecastRange.allCases, id: \.self) { range in
+                    ForEach([ForecastRange.history, .fifteenDays], id: \.self) { range in
                         Text(range.title).tag(range)
                     }
                 }
@@ -270,7 +281,7 @@ private struct DailyMetrics: View {
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(ForecastRange.upcoming.title)
+                        Text(ForecastRange.fifteenDays.title)
                         PeriodPicker(part: $part).textCase(nil)
                         if showWindLegend {
                             WindLegend(units: units).textCase(nil)

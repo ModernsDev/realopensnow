@@ -18,7 +18,8 @@ struct WeatherScreen: View {
 
     var body: some View {
         let forecast = store.forecast(current)
-        let hour = forecast?.hours.first { $0.isCurrent(at: store.now) }
+        let hourly = forecast?.nextHours(from: store.now)
+        let hour = hourly?.hours.first { $0.isCurrent(at: store.now) }
         let station = store.stations[current.id]
         let observation = station?.fresh(station?.tempC, at: store.now)
         ScrollView {
@@ -32,9 +33,15 @@ struct WeatherScreen: View {
                 }
                 if let forecast {
                     DailyForecast(place: current, forecast: forecast) { detail = $0 }
-                    SnowSummary(place: current, forecast: forecast) { detail = $0 }
+                    SnowSummary(forecast: forecast)
                 }
                 if current.station != nil { StationView(place: current) }
+                if let hourly, !hourly.hours.isEmpty {
+                    HourlyForecast(hours: hourly.hours, part: nil, place: current, title: "Hourly forecast", partial: hourly.partial)
+                }
+                if let forecast {
+                    DailyForecastTable(place: current, forecast: forecast) { detail = $0 }
+                }
                 if !nearby.isEmpty {
                     NearbyView(place: current, nearby: nearby)
                 }
@@ -276,9 +283,7 @@ private struct SnowBanner: View {
 private struct SnowSummary: View {
     @Environment(SnowStore.self) private var store
     @Environment(\.dynamicTypeSize) private var textSize
-    let place: Place
     let forecast: Forecast
-    let select: (ForecastSelection) -> Void
 
     var body: some View {
         InfoPanel(title: "Snowfall") {
@@ -287,29 +292,6 @@ private struct SnowSummary: View {
                 snowStat("Today", forecast.days.first?.weather.snow)
                 snowStat("3 days", forecast.days.prefix(3).snowfall)
                 snowStat("7 days", forecast.days.prefix(7).snowfall)
-            }
-            if let best = forecast.snowiestNight(from: store.now) {
-                Divider()
-                Button {
-                    select(ForecastSelection(place: place, forecast: forecast, date: best.date, part: .night))
-                } label: {
-                    HStack(spacing: 11) {
-                        Image(systemName: "moon.stars.fill").font(.title3).foregroundStyle(Color.alpine)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Snowiest night").font(.subheadline.bold())
-                            Text("\(best.start.local(place.zone, "MMMEd")) → \(best.end.local(place.zone, "EEE"))")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(store.units.amount(best.weather.snow)).snowAmount()
-                        Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.secondary)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("snowiest-night")
             }
         }
     }
@@ -331,7 +313,7 @@ private struct StationView: View {
     let place: Place
 
     var body: some View {
-        InfoPanel(title: "Nearby station") {
+        InfoPanel(title: "Nearby conditions") {
             if let info = store.stations[place.id] {
                 let snow = info.fresh(info.newSnow, at: store.now)
                 let depth = info.fresh(info.depth, at: store.now)
